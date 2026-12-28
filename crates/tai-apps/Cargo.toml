@@ -1,0 +1,26 @@
+[package]
+name = "tai-apps"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Desinstalador Win32+UWP, cazador de restos estilo Revo, actualizador winget, gestor de menú contextual, servicios Sleep y visor de extensiones para TAI Booster."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tai-core = { path = "../tai-core" }
+tai-diskmap = { path = "../tai-diskmap" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Environment",
+    "Win32_System_Registry",
+    "Win32_System_Services",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

@@ -1,0 +1,819 @@
+import { Palette, ScrollView } from "std-widgets.slint";
+import {
+    AppRowData, DiagRowData, DiskChildRow, DiskCrumbRow, DiskDriveRow, DriverDeviceRow,
+    JunkRowData, NavRailItem, NotableRowData, RegRowData, StartupRowData, TaiButton, TaiSwitch,
+    WuaDriverRow
+} from "theme.slint";
+import {
+    AdsRow, AppsBridge, BrokenShortcutRow, BrowserExtRow, CategoryBreakRow, CleanCategoryReportRow,
+    CleanProBridge, ContextMenuRow, CustomRuleRow, DiagProBridge, DiskToolsBridge, DnsResultRow,
+    DriverStoreRow, DriversProBridge, DupItemRow, EmptyItemRow, FeedbackBridge, GiantFileRow,
+    InstalledAppRow, JunkPreviewFileRow, LauncherPresetRow, LeftoverRow, LockingProcRow,
+    LogLineData, PerfProBridge, PhotoDupRow, PhotoSessionRow, PhotoSourceDirRow, PhotosBridge,
+    RegBackupRow, RegRuleRow, RestorePointRow, ServiceSleepRow, SubTabItem, SystemBridge,
+    TweakRow, WingetRow
+} from "globals.slint";
+import {
+    BeforeAfterSummaryStrip, LiveActivityConsole, LocksmithModal, RichProgressBanner
+} from "components/feedback.slint";
+import { OptimizerView } from "views/optimizer.slint";
+import { LauncherView } from "views/launcher.slint";
+import { JunkCleanerView } from "views/junk_cleaner.slint";
+import { DiskMapView } from "views/disk_map.slint";
+import { PhotoOrganizerView } from "views/photo_organizer.slint";
+import { SoftwareHubView } from "views/software_hub.slint";
+import { SystemHubView } from "views/system_hub.slint";
+import { OrphanDriversView } from "views/orphan_drivers.slint";
+import { DiagnosticsView } from "views/diagnostics.slint";
+
+export {
+    AppRowData, DiagRowData, DiskChildRow, DiskCrumbRow, DiskDriveRow, DriverDeviceRow,
+    JunkRowData, NotableRowData, RegRowData, StartupRowData, WuaDriverRow,
+    AdsRow, AppsBridge, BrokenShortcutRow, BrowserExtRow, CategoryBreakRow, CleanCategoryReportRow,
+    CleanProBridge, ContextMenuRow, CustomRuleRow, DiagProBridge, DiskToolsBridge, DnsResultRow,
+    DriverStoreRow, DriversProBridge, DupItemRow, EmptyItemRow, FeedbackBridge, GiantFileRow,
+    InstalledAppRow, JunkPreviewFileRow, LauncherPresetRow, LeftoverRow, LockingProcRow,
+    LogLineData, PerfProBridge, PhotoDupRow, PhotoSessionRow, PhotoSourceDirRow, PhotosBridge,
+    RegBackupRow, RegRuleRow, RestorePointRow, ServiceSleepRow, SubTabItem, SystemBridge,
+    TweakRow, WingetRow
+}
+
+export component MainWindow inherits Window {
+    title: "TAI Booster 3.1 Final Release — Tai Soluciones";
+    min-width: 1120px;
+    min-height: 760px;
+    preferred-width: 1280px;
+    preferred-height: 860px;
+    background: #080C14;
+
+    init => {
+        Palette.color-scheme = ColorScheme.dark;
+    }
+
+    // ===== GLOBAL NAVIGATION & SHELL STATE =====
+    // 0=Optimizador, 1=Lanzador, 2=Limpiador Pro, 3=Mapa y Archivos, 4=Software y Arranque, 5=Sistema/Red/Tweaks, 6=Centro de Drivers, 7=Diagnóstico PC
+    in-out property <int> active-tab: 0;
+    in-out property <bool> is-technical-mode: false;
+    in property <bool> is-elevated: false;
+    in-out property <bool> guardian-active: false;
+    in property <string> guardian-label: "Guardián: OFF";
+
+    // Sidebar badges
+    in property <string> badge-clean: "";
+    in property <string> badge-startup: "";
+    in property <string> badge-drivers: "";
+    in property <color> badge-drivers-color: #34D399;
+
+    // ===== VIEW 0: OPTIMIZADOR =====
+    in-out property <int> active-profile: 0;
+    in property <bool> is-optimizing: false;
+    in property <string> ram-used-big: "0.00 GB";
+    in property <string> ram-total-sub: "/ 0.0 GB";
+    in property <string> ram-legend: "Libre: 0 GB · Standby: 0 GB";
+    in property <float> ram-active-ratio: 0.0;
+    in property <float> ram-standby-ratio: 0.0;
+    in property <string> vram-gpu-name: "GPU";
+    in property <string> vram-used-big: "0 MB";
+    in property <string> vram-total-sub: "/ 0.0 GB";
+    in property <string> vram-llm-fit: "IA GPU: calculando...";
+    in property <float> vram-ratio: 0.0;
+    in property <string> estimate-summary: "Escaneando procesos...";
+    in property <string> profile-description: "";
+    in property <int> saved-session-count: 0;
+    in-out property <string> filter-query: "";
+    in-out property <bool> opt-graceful-close: true;
+    in-out property <bool> opt-trim-ws: true;
+    in-out property <bool> opt-purge-standby: true;
+    in-out property <bool> opt-pause-services: true;
+    in-out property <bool> opt-restart-explorer: false;
+    in property <bool> has-report: false;
+    in property <bool> report-is-dry-run: false;
+    in property <string> report-headline: "Listo para optimizar";
+    in property <string> report-ram-freed: "";
+    in property <string> report-vram-freed: "";
+    in property <string> report-reduction-badge: "";
+    in property <string> report-processes-closed: "";
+    in property <string> report-note: "";
+    in property <bool> report-has-log: false;
+    in property <[AppRowData]> app-rows: [];
+    in property <[AppRowData]> top-hogs: [];
+    in property <int> sort-col: 0;
+
+    // ===== VIEW 1: LANZADOR AUTO-BOOST =====
+    in-out property <string> launcher-exe-path: "";
+    in-out property <string> launcher-args: "";
+    in-out property <bool> launcher-boost-power: true;
+    in-out property <bool> launcher-pause-services: true;
+    in-out property <bool> launcher-restore-on-exit: true;
+    in property <bool> launcher-running: false;
+    in property <string> launcher-status: "Elige un ejecutable o script (Strata, llama-server.exe, ComfyUI o un juego). TAI Booster limpia RAM/VRAM, aplica CPU Sets, Alto Rendimiento + Timer 0.5 ms + Job Object y restaura tu sesión al salir.";
+
+    // ===== VIEW 2: LIMPIADOR PRO =====
+    in property <bool> clean-busy: false;
+    in property <bool> clean-analyzed: false;
+    in property <string> clean-summary: "Pulsa «Analizar Todo» para inspeccionar 28+ categorías de disco, todos los perfiles de navegadores y 11 reglas de Registro.";
+    in property <string> clean-toast: "";
+    in property <int> clean-toast-level: 0;
+    in-out property <bool> macro-win-checked: true;
+    in property <string> macro-win-size: "Sin analizar";
+    in-out property <bool> macro-browser-checked: true;
+    in property <string> macro-browser-size: "Sin analizar";
+    in-out property <bool> macro-apps-checked: false;
+    in property <string> macro-apps-size: "Sin analizar";
+    in-out property <bool> macro-recycle-checked: false;
+    in property <string> macro-recycle-size: "Sin analizar";
+    in-out property <bool> clean-reg-enabled: true;
+    in property <int> reg-issue-count: 0;
+    in property <bool> has-reg-backup: false;
+    in property <string> reg-backup-label: "";
+    in property <[JunkRowData]> junk-rows: [];
+    in property <[RegRowData]> reg-rows: [];
+
+    // ===== VIEW 3: MAPA DE DISCO Y ARCHIVOS =====
+    in property <[DiskDriveRow]> disk-drives: [];
+    in property <string> disk-selected-drive: "";
+    in property <bool> disk-scanning: false;
+    in property <string> disk-status: "Elige una unidad y pulsa «Escanear».";
+    in property <string> disk-stats-badge: "";
+    in property <string> disk-toast: "";
+    in property <int> disk-toast-level: 0;
+    in-out property <bool> disk-skip-mounts: true;
+    in-out property <bool> disk-cloud-physical: true;
+    in-out property <bool> disk-palette-by-type: false;
+    in-out property <bool> disk-show-free-space: true;
+    in-out property <int> disk-filter-cat: 0;
+    in-out property <string> disk-search-query: "";
+    in property <[DiskCrumbRow]> disk-crumbs: [];
+    in property <bool> disk-can-go-up: false;
+    in property <[DiskChildRow]> disk-children: [];
+    in property <image> treemap-image;
+    in property <bool> has-treemap: false;
+    in property <bool> sel-rect-visible: false;
+    in property <length> sel-rect-x: 0px;
+    in property <length> sel-rect-y: 0px;
+    in property <length> sel-rect-w: 0px;
+    in property <length> sel-rect-h: 0px;
+    in property <bool> hover-visible: false;
+    in property <length> hover-x: 0px;
+    in property <length> hover-y: 0px;
+    in property <length> hover-w: 0px;
+    in property <length> hover-h: 0px;
+    in property <length> hover-tip-x: 8px;
+    in property <length> hover-tip-y: 8px;
+    in property <string> hover-label: "";
+    in property <string> hover-sublabel: "";
+    in property <bool> has-selection: false;
+    in property <string> sel-name: "";
+    in property <string> sel-full-path: "";
+    in property <string> sel-size-detail: "";
+    in property <bool> sel-is-dir: false;
+    in property <bool> sel-can-zoom: false;
+    in property <bool> sel-can-delete: false;
+    in-out property <bool> ctx-visible: false;
+    in property <length> ctx-x: 0px;
+    in property <length> ctx-y: 0px;
+    in-out property <bool> confirm-visible: false;
+    in property <bool> confirm-is-delete: true;
+    in property <string> confirm-title: "";
+    in property <string> confirm-body: "";
+
+    // ===== VIEW 4: SOFTWARE Y ARRANQUE =====
+    in property <string> startup-summary: "Escaneando programas de inicio...";
+    in property <string> startup-toast: "";
+    in property <int> startup-toast-level: 0;
+    in-out property <string> startup-filter: "";
+    in-out property <bool> startup-show-system: false;
+    in property <[StartupRowData]> startup-rows: [];
+
+    // ===== VIEW 6: CENTRO DE DRIVERS =====
+    in property <string> drv-summary: "Escaneando dispositivos Plug & Play (offline)...";
+    in property <string> drv-toast: "";
+    in property <int> drv-toast-level: 0;
+    in property <string> drv-tech-log: "";
+    in property <string> drv-last-backup-dir: "";
+    in property <bool> drv-wua-searching: false;
+    in property <bool> drv-busy: false;
+    in property <int> drv-disabled-count: 0;
+    in property <[DriverDeviceRow]> drv-problem-rows: [];
+    in property <[WuaDriverRow]> drv-wua-rows: [];
+
+    // ===== VIEW 7: DIAGNÓSTICO PC =====
+    in property <int> diag-score: 100;
+    in property <int> diag-severity: 0;
+    in property <string> diag-summary: "Escaneando hardware...";
+    in property <string> diag-toast: "";
+    in property <bool> diag-bench-running: false;
+    in property <string> diag-selected-drive: "C:";
+    in property <bool> diag-has-multi-drives: false;
+    in property <string> hw-cpu-primary: "—";
+    in property <string> hw-cpu-secondary: "—";
+    in property <string> hw-ram-primary: "—";
+    in property <string> hw-ram-secondary: "—";
+    in property <string> hw-gpu-primary: "—";
+    in property <string> hw-gpu-secondary: "—";
+    in property <string> hw-disk-primary: "—";
+    in property <string> hw-disk-secondary: "—";
+    in property <[DiagRowData]> diag-rows: [];
+
+    // ===== MODAL: LIBERACIÓN MÁXIMA (2 ZONAS) =====
+    in-out property <bool> show-max-modal: false;
+    in-out property <bool> max-modal-remember: true;
+    in property <[NotableRowData]> notable-service-rows: [];
+    in property <[NotableRowData]> notable-comm-rows: [];
+
+    // ===== CALLBACKS =====
+    callback tab-changed(int);
+    callback toggle-mode(bool);
+    callback toggle-guardian-clicked();
+    callback elevate-admin-clicked();
+
+    // Optimizer
+    callback select-profile(int);
+    callback toggle-whitelist(string, bool);
+    callback filter-changed(string);
+    callback sort-col-changed(int);
+    callback options-changed(bool, bool, bool, bool, bool);
+    callback refresh-clicked();
+    callback run-optimize(bool, bool);
+    callback toggle-notable-keep(string, bool);
+    callback set-all-notable-keep(bool);
+    callback save-notable-prefs-only();
+    callback confirm-max-release(bool);
+    callback cancel-max-modal();
+    callback reset-max-prefs-clicked();
+    callback restore-session-clicked();
+    callback open-log-clicked();
+
+    // Launcher
+    callback launcher-browse-clicked();
+    callback launcher-config-changed(string, string, bool, bool, bool);
+    callback launcher-start-clicked();
+
+    // Junk Cleaner
+    callback clean-analyze-clicked();
+    callback clean-run-clicked();
+    callback clean-toggle-macro(int, bool);
+    callback clean-toggle-item(string, bool);
+    callback clean-toggle-reg(bool);
+    callback clean-undo-reg-clicked();
+    callback clean-open-backups-clicked();
+
+    // Disk Map Pro
+    callback disk-select-drive(string);
+    callback disk-refresh-drives();
+    callback disk-scan-clicked();
+    callback disk-cancel-clicked();
+    callback disk-options-changed(bool, bool, bool, bool);
+    callback disk-filter-cat-changed(int);
+    callback disk-search-changed(string);
+    callback disk-navigate-to(int);
+    callback disk-go-up-clicked();
+    callback disk-select-node(int);
+    callback disk-row-right-click(int, float, float);
+    callback disk-viewport-resized(float, float);
+    callback disk-treemap-hover(float, float, float, float);
+    callback disk-treemap-click(float, float, float, float);
+    callback disk-treemap-double-click(float, float, float, float);
+    callback disk-treemap-right-click(float, float, float, float, float, float);
+    callback disk-treemap-scroll(float, float, float, float, float);
+    callback disk-treemap-leave();
+    callback disk-zoom-selected();
+    callback disk-open-item-clicked();
+    callback disk-open-explorer-clicked();
+    callback disk-properties-clicked();
+    callback disk-copy-path-clicked();
+    callback disk-recycle-request();
+    callback disk-confirm-accept();
+    callback disk-confirm-cancel();
+
+    // Startup Manager
+    callback startup-refresh-clicked();
+    callback startup-filter-changed(string);
+    callback startup-show-system-changed(bool);
+    callback startup-toggle-enabled(string, bool);
+    callback startup-delete-orphan(string);
+    callback startup-open-folder(string);
+
+    // Orphan Drivers
+    callback drv-rescan-offline();
+    callback drv-search-wua-clicked();
+    callback drv-cancel-wua-clicked();
+    callback drv-install-wua-clicked(string);
+    callback drv-open-catalog-clicked(string);
+    callback drv-copy-hwid-clicked(string);
+    callback drv-install-local-clicked();
+    callback drv-backup-all-clicked();
+    callback drv-open-backup-folder();
+
+    // Diagnostics
+    callback diag-refresh-clicked();
+    callback diag-cycle-drive-clicked();
+    callback diag-run-bench-clicked();
+    callback diag-high-perf-clicked();
+    callback diag-copy-markdown-clicked();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+
+        // ===== COMPACT TOP HEADER =====
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: stretch;
+
+            HorizontalLayout {
+                spacing: 10px;
+                horizontal-stretch: 1;
+
+                Rectangle {
+                    width: 40px; height: 40px; border-radius: 9px;
+                    background: #31458C; border-width: 1px; border-color: #536CC2;
+                    Image {
+                        source: @image-url("../../../assets/tai-soluciones.png");
+                        x: 3px; y: 3px; width: 34px; height: 34px; image-fit: contain;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center; spacing: 1px;
+                    HorizontalLayout {
+                        spacing: 7px;
+                        Text { text: "TAI Booster"; color: #FFFFFF; font-size: 18px; font-weight: 800; }
+                        Rectangle {
+                            height: 18px; y: 3px; border-radius: 5px;
+                            background: #172342; border-width: 1px; border-color: #3656A6;
+                            HorizontalLayout {
+                                padding-left: 6px; padding-right: 6px;
+                                Text { text: "3.1 FINAL"; color: #7AA2FF; font-size: 9px; font-weight: 800; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                    Text { text: "Tai Soluciones (taisoluciones@gmail.com) · Suite Completa Offline · 0 MB VRAM"; color: #7E92B8; font-size: 10px; }
+                }
+            }
+
+            // Live ISLC Guardian Pill
+            Rectangle {
+                height: 32px; y: 4px; border-radius: 8px;
+                background: root.guardian-active ? #0E3326 : (grd-ta.has-hover ? #1B2640 : #131B2E);
+                border-width: 1px; border-color: root.guardian-active ? #10B981 : #29385C;
+                grd-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-guardian-clicked(); } }
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 10px; spacing: 6px; alignment: center;
+                    Rectangle { width: 7px; height: 7px; y: 12px; border-radius: 4px; background: root.guardian-active ? #34D399 : #475569; }
+                    Text { text: root.guardian-label; color: root.guardian-active ? #34D399 : #9FB0D6; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                }
+            }
+
+            // Admin pill
+            Rectangle {
+                height: 32px; y: 4px; border-radius: 8px;
+                background: root.is-elevated ? #0D2E22 : (uac-ta.has-hover ? #453312 : #2D220E);
+                border-width: 1px; border-color: root.is-elevated ? #10B981 : #F59E0B;
+                uac-ta := TouchArea { enabled: !root.is-elevated; mouse-cursor: !root.is-elevated ? pointer : default; clicked => { root.elevate-admin-clicked(); } }
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 10px; spacing: 6px; alignment: center;
+                    Rectangle { width: 7px; height: 7px; y: 12px; border-radius: 4px; background: root.is-elevated ? #34D399 : #FBBF24; }
+                    Text { text: root.is-elevated ? "Admin" : "Elevar UAC"; color: root.is-elevated ? #34D399 : #FBBF24; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                }
+            }
+
+            // Simple / Technical Mode Segmented Switcher
+            Rectangle {
+                height: 32px; y: 4px; border-radius: 8px;
+                background: #0F1626; border-width: 1px; border-color: #1E2B47;
+                HorizontalLayout {
+                    padding: 3px; spacing: 3px;
+                    Rectangle {
+                        border-radius: 6px; width: 100px;
+                        background: !root.is-technical-mode ? #31458C : transparent;
+                        TouchArea { mouse-cursor: pointer; clicked => { root.is-technical-mode = false; root.toggle-mode(false); } }
+                        Text { text: "Modo Sencillo"; color: !root.is-technical-mode ? #FFFFFF : #8295BA; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        border-radius: 6px; width: 100px;
+                        background: root.is-technical-mode ? #31458C : transparent;
+                        TouchArea { mouse-cursor: pointer; clicked => { root.is-technical-mode = true; root.toggle-mode(true); } }
+                        Text { text: "Modo Técnico"; color: root.is-technical-mode ? #FFFFFF : #8295BA; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+
+        // ===== MAIN BODY: LEFT NAVIGATION RAIL (196px, 8 ITEMS) + ACTIVE VIEW =====
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 11px;
+
+            Rectangle {
+                width: 196px;
+                border-radius: 12px;
+                background: #0D1322;
+                border-width: 1px;
+                border-color: #1B2742;
+
+                VerticalLayout {
+                    padding: 9px;
+                    spacing: 4px;
+
+                    Text { text: "RENDIMIENTO"; color: #5B6E94; font-size: 9px; font-weight: 800; }
+                    NavRailItem { label: "Optimizador"; active: root.active-tab == 0; clicked => { root.active-tab = 0; root.tab-changed(0); } }
+                    NavRailItem { label: "Modo Lanzador"; active: root.active-tab == 1; clicked => { root.active-tab = 1; root.tab-changed(1); } }
+
+                    Rectangle { height: 7px; }
+                    Text { text: "LIMPIEZA Y DISCO"; color: #5B6E94; font-size: 9px; font-weight: 800; }
+                    NavRailItem { label: "Limpiador Pro"; badge: root.badge-clean; badge-color: #38BDF8; active: root.active-tab == 2; clicked => { root.active-tab = 2; root.tab-changed(2); } }
+                    NavRailItem { label: "Mapa y Archivos"; active: root.active-tab == 3; clicked => { root.active-tab = 3; root.tab-changed(3); } }
+                    NavRailItem { label: "Fotos y Media Pro"; badge: PhotosBridge.has-scan ? PhotosBridge.kpi-exact-dupes : ""; badge-color: #A78BFA; active: root.active-tab == 4; clicked => { root.active-tab = 4; root.tab-changed(4); } }
+
+                    Rectangle { height: 7px; }
+                    Text { text: "SOFTWARE Y SISTEMA"; color: #5B6E94; font-size: 9px; font-weight: 800; }
+                    NavRailItem { label: "Software y Arranque"; badge: root.badge-startup; badge-color: #60A5FA; active: root.active-tab == 5; clicked => { root.active-tab = 5; root.tab-changed(5); } }
+                    NavRailItem { label: "Sistema, Red y Tweaks"; active: root.active-tab == 6; clicked => { root.active-tab = 6; root.tab-changed(6); } }
+
+                    Rectangle { height: 7px; }
+                    Text { text: "HARDWARE Y DRIVERS"; color: #5B6E94; font-size: 9px; font-weight: 800; }
+                    NavRailItem { label: "Centro de Drivers"; badge: root.badge-drivers; badge-color: root.badge-drivers-color; active: root.active-tab == 7; clicked => { root.active-tab = 7; root.tab-changed(7); } }
+                    NavRailItem {
+                        label: "Diagnóstico PC";
+                        badge: root.diag-score + "";
+                        badge-color: root.diag-severity == 2 ? #F87171 : (root.diag-severity == 1 ? #FBBF24 : #34D399);
+                        active: root.active-tab == 8;
+                        clicked => { root.active-tab = 8; root.tab-changed(8); }
+                    }
+
+                    Rectangle { vertical-stretch: 1; }
+
+                    Rectangle {
+                        border-radius: 8px; background: #090E1A; border-width: 1px; border-color: #19243D;
+                        VerticalLayout {
+                            padding: 8px; spacing: 2px;
+                            Text { text: "RAM ahora: " + root.ram-used-big; color: #93C5FD; font-size: 10px; font-weight: 700; }
+                            Text { text: "VRAM: " + root.vram-used-big; color: #34D399; font-size: 10px; font-weight: 700; }
+                            Text { text: "Tai Soluciones · v3.1"; color: #556482; font-size: 9px; }
+                        }
+                    }
+                }
+            }
+
+            // RIGHT COLUMN: RICH FEEDBACK BANNERS + ACTIVE VIEW + DOCKED ACTIVITY CONSOLE
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+
+                RichProgressBanner {}
+                BeforeAfterSummaryStrip {}
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: transparent;
+
+                    if root.active-tab == 0 : OptimizerView {
+                        width: 100%; height: 100%;
+                        is-technical-mode <=> root.is-technical-mode;
+                        active-profile <=> root.active-profile;
+                        is-optimizing: root.is-optimizing;
+                        ram-used-big: root.ram-used-big;
+                        ram-total-sub: root.ram-total-sub;
+                        ram-legend: root.ram-legend;
+                        ram-active-ratio: root.ram-active-ratio;
+                        ram-standby-ratio: root.ram-standby-ratio;
+                        vram-gpu-name: root.vram-gpu-name;
+                        vram-used-big: root.vram-used-big;
+                        vram-total-sub: root.vram-total-sub;
+                        vram-llm-fit: root.vram-llm-fit;
+                        vram-ratio: root.vram-ratio;
+                        estimate-summary: root.estimate-summary;
+                        profile-description: root.profile-description;
+                        saved-session-count: root.saved-session-count;
+                        filter-query <=> root.filter-query;
+                        opt-graceful-close <=> root.opt-graceful-close;
+                        opt-trim-ws <=> root.opt-trim-ws;
+                        opt-purge-standby <=> root.opt-purge-standby;
+                        opt-pause-services <=> root.opt-pause-services;
+                        opt-restart-explorer <=> root.opt-restart-explorer;
+                        has-report: root.has-report;
+                        report-is-dry-run: root.report-is-dry-run;
+                        report-headline: root.report-headline;
+                        report-ram-freed: root.report-ram-freed;
+                        report-vram-freed: root.report-vram-freed;
+                        report-reduction-badge: root.report-reduction-badge;
+                        report-processes-closed: root.report-processes-closed;
+                        report-note: root.report-note;
+                        report-has-log: root.report-has-log;
+                        app-rows: root.app-rows;
+                        top-hogs: root.top-hogs;
+                        sort-col: root.sort-col;
+
+                        select-profile(i) => { root.select-profile(i); }
+                        toggle-mode(v) => { root.toggle-mode(v); }
+                        toggle-whitelist(e, c) => { root.toggle-whitelist(e, c); }
+                        filter-changed(q) => { root.filter-changed(q); }
+                        sort-col-changed(c) => { root.sort-col-changed(c); }
+                        options-changed(a, b, c, d, e) => { root.options-changed(a, b, c, d, e); }
+                        refresh-clicked => { root.refresh-clicked(); }
+                        run-optimize(d, m) => { root.run-optimize(d, m); }
+                        reset-max-prefs-clicked => { root.reset-max-prefs-clicked(); }
+                        restore-session-clicked => { root.restore-session-clicked(); }
+                        open-log-clicked => { root.open-log-clicked(); }
+                    }
+
+                    if root.active-tab == 1 : LauncherView {
+                        width: 100%; height: 100%;
+                        launcher-exe-path <=> root.launcher-exe-path;
+                        launcher-args <=> root.launcher-args;
+                        launcher-boost-power <=> root.launcher-boost-power;
+                        launcher-pause-services <=> root.launcher-pause-services;
+                        launcher-restore-on-exit <=> root.launcher-restore-on-exit;
+                        launcher-running: root.launcher-running;
+                        launcher-status: root.launcher-status;
+                        launcher-browse-clicked => { root.launcher-browse-clicked(); }
+                        launcher-config-changed(p, a, b, s, r) => { root.launcher-config-changed(p, a, b, s, r); }
+                        launcher-start-clicked => { root.launcher-start-clicked(); }
+                    }
+
+                    if root.active-tab == 2 : JunkCleanerView {
+                        width: 100%; height: 100%;
+                        is-technical-mode: root.is-technical-mode;
+                        clean-busy: root.clean-busy;
+                        clean-analyzed: root.clean-analyzed;
+                        clean-summary: root.clean-summary;
+                        clean-toast: root.clean-toast;
+                        clean-toast-level: root.clean-toast-level;
+                        macro-win-checked <=> root.macro-win-checked;
+                        macro-win-size: root.macro-win-size;
+                        macro-browser-checked <=> root.macro-browser-checked;
+                        macro-browser-size: root.macro-browser-size;
+                        macro-apps-checked <=> root.macro-apps-checked;
+                        macro-apps-size: root.macro-apps-size;
+                        macro-recycle-checked <=> root.macro-recycle-checked;
+                        macro-recycle-size: root.macro-recycle-size;
+                        clean-reg-enabled <=> root.clean-reg-enabled;
+                        reg-issue-count: root.reg-issue-count;
+                        has-reg-backup: root.has-reg-backup;
+                        reg-backup-label: root.reg-backup-label;
+                        junk-rows: root.junk-rows;
+                        reg-rows: root.reg-rows;
+                        clean-analyze-clicked => { root.clean-analyze-clicked(); }
+                        clean-run-clicked => { root.clean-run-clicked(); }
+                        clean-toggle-macro(i, v) => { root.clean-toggle-macro(i, v); }
+                        clean-toggle-item(id, v) => { root.clean-toggle-item(id, v); }
+                        clean-toggle-reg(v) => { root.clean-toggle-reg(v); }
+                        clean-undo-reg-clicked => { root.clean-undo-reg-clicked(); }
+                        clean-open-backups-clicked => { root.clean-open-backups-clicked(); }
+                    }
+
+                    if root.active-tab == 3 : DiskMapView {
+                        width: 100%; height: 100%;
+                        is-technical-mode: root.is-technical-mode;
+                        disk-drives: root.disk-drives;
+                        disk-selected-drive: root.disk-selected-drive;
+                        disk-scanning: root.disk-scanning;
+                        disk-status: root.disk-status;
+                        disk-stats-badge: root.disk-stats-badge;
+                        disk-toast: root.disk-toast;
+                        disk-toast-level: root.disk-toast-level;
+                        disk-skip-mounts <=> root.disk-skip-mounts;
+                        disk-cloud-physical <=> root.disk-cloud-physical;
+                        disk-palette-by-type <=> root.disk-palette-by-type;
+                        disk-show-free-space <=> root.disk-show-free-space;
+                        disk-filter-cat <=> root.disk-filter-cat;
+                        disk-search-query <=> root.disk-search-query;
+                        disk-crumbs: root.disk-crumbs;
+                        disk-can-go-up: root.disk-can-go-up;
+                        disk-children: root.disk-children;
+                        treemap-image: root.treemap-image;
+                        has-treemap: root.has-treemap;
+                        sel-rect-visible: root.sel-rect-visible;
+                        sel-rect-x: root.sel-rect-x;
+                        sel-rect-y: root.sel-rect-y;
+                        sel-rect-w: root.sel-rect-w;
+                        sel-rect-h: root.sel-rect-h;
+                        hover-visible: root.hover-visible;
+                        hover-x: root.hover-x;
+                        hover-y: root.hover-y;
+                        hover-w: root.hover-w;
+                        hover-h: root.hover-h;
+                        hover-tip-x: root.hover-tip-x;
+                        hover-tip-y: root.hover-tip-y;
+                        hover-label: root.hover-label;
+                        hover-sublabel: root.hover-sublabel;
+                        has-selection: root.has-selection;
+                        sel-name: root.sel-name;
+                        sel-full-path: root.sel-full-path;
+                        sel-size-detail: root.sel-size-detail;
+                        sel-is-dir: root.sel-is-dir;
+                        sel-can-zoom: root.sel-can-zoom;
+                        sel-can-delete: root.sel-can-delete;
+                        ctx-visible <=> root.ctx-visible;
+                        ctx-x: root.ctx-x;
+                        ctx-y: root.ctx-y;
+                        confirm-visible <=> root.confirm-visible;
+                        confirm-is-delete: root.confirm-is-delete;
+                        confirm-title: root.confirm-title;
+                        confirm-body: root.confirm-body;
+
+                        disk-select-drive(r) => { root.disk-select-drive(r); }
+                        disk-refresh-drives => { root.disk-refresh-drives(); }
+                        disk-scan-clicked => { root.disk-scan-clicked(); }
+                        disk-cancel-clicked => { root.disk-cancel-clicked(); }
+                        disk-options-changed(m, c, p, f) => { root.disk-options-changed(m, c, p, f); }
+                        disk-filter-cat-changed(c) => { root.disk-filter-cat-changed(c); }
+                        disk-search-changed(q) => { root.disk-search-changed(q); }
+                        disk-navigate-to(n) => { root.disk-navigate-to(n); }
+                        disk-go-up-clicked => { root.disk-go-up-clicked(); }
+                        disk-select-node(n) => { root.disk-select-node(n); }
+                        disk-row-right-click(n, rx, ry) => { root.disk-row-right-click(n, rx, ry); }
+                        disk-viewport-resized(w, h) => { root.disk-viewport-resized(w, h); }
+                        disk-treemap-hover(mx, my, mw, mh) => { root.disk-treemap-hover(mx, my, mw, mh); }
+                        disk-treemap-click(mx, my, mw, mh) => { root.disk-treemap-click(mx, my, mw, mh); }
+                        disk-treemap-double-click(mx, my, mw, mh) => { root.disk-treemap-double-click(mx, my, mw, mh); }
+                        disk-treemap-right-click(mx, my, mw, mh, rx, ry) => { root.disk-treemap-right-click(mx, my, mw, mh, rx, ry); }
+                        disk-treemap-scroll(mx, my, mw, mh, dy) => { root.disk-treemap-scroll(mx, my, mw, mh, dy); }
+                        disk-treemap-leave => { root.disk-treemap-leave(); }
+                        disk-zoom-selected => { root.disk-zoom-selected(); }
+                        disk-open-item-clicked => { root.disk-open-item-clicked(); }
+                        disk-open-explorer-clicked => { root.disk-open-explorer-clicked(); }
+                        disk-properties-clicked => { root.disk-properties-clicked(); }
+                        disk-copy-path-clicked => { root.disk-copy-path-clicked(); }
+                        disk-recycle-request => { root.disk-recycle-request(); }
+                        disk-confirm-accept => { root.disk-confirm-accept(); }
+                        disk-confirm-cancel => { root.disk-confirm-cancel(); }
+                    }
+
+                    if root.active-tab == 4 : PhotoOrganizerView {
+                        width: 100%; height: 100%;
+                    }
+
+                    if root.active-tab == 5 : SoftwareHubView {
+                        width: 100%; height: 100%;
+                        is-technical-mode: root.is-technical-mode;
+                        startup-summary: root.startup-summary;
+                        startup-toast: root.startup-toast;
+                        startup-toast-level: root.startup-toast-level;
+                        startup-filter <=> root.startup-filter;
+                        startup-show-system <=> root.startup-show-system;
+                        startup-rows: root.startup-rows;
+                        startup-refresh-clicked => { root.startup-refresh-clicked(); }
+                        startup-filter-changed(q) => { root.startup-filter-changed(q); }
+                        startup-show-system-changed(s) => { root.startup-show-system-changed(s); }
+                        startup-toggle-enabled(id, e) => { root.startup-toggle-enabled(id, e); }
+                        startup-delete-orphan(id) => { root.startup-delete-orphan(id); }
+                        startup-open-folder(id) => { root.startup-open-folder(id); }
+                    }
+
+                    if root.active-tab == 6 : SystemHubView {
+                        width: 100%; height: 100%;
+                    }
+
+                    if root.active-tab == 7 : OrphanDriversView {
+                        width: 100%; height: 100%;
+                        is-technical-mode: root.is-technical-mode;
+                        drv-summary: root.drv-summary;
+                        drv-toast: root.drv-toast;
+                        drv-toast-level: root.drv-toast-level;
+                        drv-tech-log: root.drv-tech-log;
+                        drv-last-backup-dir: root.drv-last-backup-dir;
+                        drv-wua-searching: root.drv-wua-searching;
+                        drv-busy: root.drv-busy;
+                        drv-disabled-count: root.drv-disabled-count;
+                        drv-problem-rows: root.drv-problem-rows;
+                        drv-wua-rows: root.drv-wua-rows;
+                        drv-rescan-offline => { root.drv-rescan-offline(); }
+                        drv-search-wua-clicked => { root.drv-search-wua-clicked(); }
+                        drv-cancel-wua-clicked => { root.drv-cancel-wua-clicked(); }
+                        drv-install-wua-clicked(id) => { root.drv-install-wua-clicked(id); }
+                        drv-open-catalog-clicked(u) => { root.drv-open-catalog-clicked(u); }
+                        drv-copy-hwid-clicked(h) => { root.drv-copy-hwid-clicked(h); }
+                        drv-install-local-clicked => { root.drv-install-local-clicked(); }
+                        drv-backup-all-clicked => { root.drv-backup-all-clicked(); }
+                        drv-open-backup-folder => { root.drv-open-backup-folder(); }
+                    }
+
+                    if root.active-tab == 8 : DiagnosticsView {
+                        width: 100%; height: 100%;
+                        is-technical-mode: root.is-technical-mode;
+                        diag-score: root.diag-score;
+                        diag-severity: root.diag-severity;
+                        diag-summary: root.diag-summary;
+                        diag-toast: root.diag-toast;
+                        diag-bench-running: root.diag-bench-running;
+                        diag-selected-drive: root.diag-selected-drive;
+                        diag-has-multi-drives: root.diag-has-multi-drives;
+                        hw-cpu-primary: root.hw-cpu-primary;
+                        hw-cpu-secondary: root.hw-cpu-secondary;
+                        hw-ram-primary: root.hw-ram-primary;
+                        hw-ram-secondary: root.hw-ram-secondary;
+                        hw-gpu-primary: root.hw-gpu-primary;
+                        hw-gpu-secondary: root.hw-gpu-secondary;
+                        hw-disk-primary: root.hw-disk-primary;
+                        hw-disk-secondary: root.hw-disk-secondary;
+                        diag-rows: root.diag-rows;
+                        diag-refresh-clicked => { root.diag-refresh-clicked(); }
+                        diag-cycle-drive-clicked => { root.diag-cycle-drive-clicked(); }
+                        diag-run-bench-clicked => { root.diag-run-bench-clicked(); }
+                        diag-high-perf-clicked => { root.diag-high-perf-clicked(); }
+                        diag-copy-markdown-clicked => { root.diag-copy-markdown-clicked(); }
+                    }
+                }
+
+                LiveActivityConsole {}
+            }
+        }
+    }
+
+    // ===== GLOBAL MODAL OVERLAY: RESTART MANAGER LOCKSMITH =====
+    LocksmithModal {}
+
+    // ===== GLOBAL MODAL OVERLAY: 2-ZONE NOTABLE SERVICES & COMMUNICATION APPS =====
+    if root.show-max-modal : Rectangle {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        background: #040710D4;
+        TouchArea {}
+
+        Rectangle {
+            width: Math.min(parent.width - 70px, 760px);
+            height: Math.min(parent.height - 70px, 600px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 14px;
+            background: #101728;
+            border-width: 2px;
+            border-color: #F43F5E;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #000000AA;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 11px;
+
+                Text { text: "Servicios y aplicaciones detectados antes de Liberación Máxima"; color: #FFFFFF; font-size: 16px; font-weight: 800; }
+                Text { text: "Activa los interruptores de lo que quieras MANTENER abierto (los desactivados se cerrarán para liberar máxima RAM/VRAM):"; color: #CBD5E1; font-size: 12px; wrap: word-wrap; }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    TaiButton { text: "Mantener todos"; height: 30px; variant: 0; clicked => { root.set-all-notable-keep(true); } }
+                    TaiButton { text: "Cerrar todos (máxima RAM)"; height: 30px; variant: 0; clicked => { root.set-all-notable-keep(false); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    TaiButton { text: "Recordar preferencias"; height: 30px; variant: 3; clicked => { root.save-notable-prefs-only(); } }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1; border-radius: 10px; background: #0A0F1C; border-width: 1px; border-color: #1E2B47;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 10px; spacing: 7px;
+
+                            if root.notable-service-rows.length > 0 : Text { text: "ZONA 1 · Servicios esenciales, VPN, Media/Vídeo (*arr/Tdarr/Plex/Jellyfin), Audio y FPS"; color: #60A5FA; font-size: 11px; font-weight: 800; }
+
+                            for item in root.notable-service-rows : Rectangle {
+                                height: 44px; border-radius: 8px;
+                                background: item.keep ? #13213B : #26141E;
+                                border-width: 1px; border-color: item.keep ? #3B63E6 : #7F1D1D;
+                                HorizontalLayout {
+                                    padding-left: 10px; padding-right: 12px; spacing: 10px;
+                                    TaiSwitch { y: 10px; model-driven: true; checked: item.keep; label: item.keep ? "Mantener" : "Cerrar"; width: 112px; active-color: #3B63E6; toggled(v) => { root.toggle-notable-keep(item.id, v); } }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                        Text { text: item.label; color: #FFFFFF; font-size: 12px; font-weight: 700; overflow: elide; }
+                                        Text { text: item.category; color: #8295BA; font-size: 10px; overflow: elide; }
+                                    }
+                                    Text { text: item.ram-text; color: #93C5FD; font-size: 12px; font-weight: 700; width: 78px; horizontal-alignment: right; vertical-alignment: center; }
+                                    Text { text: item.vram-text; color: item.vram-text == "—" ? #475569 : #34D399; font-size: 12px; font-weight: 700; width: 72px; horizontal-alignment: right; vertical-alignment: center; }
+                                }
+                            }
+
+                            if root.notable-comm-rows.length > 0 : Rectangle { height: 6px; background: transparent; }
+                            if root.notable-comm-rows.length > 0 : Text { text: "ZONA 2 · Aplicaciones de Comunicación (Discord, Telegram, WhatsApp…)"; color: #34D399; font-size: 11px; font-weight: 800; }
+
+                            for item in root.notable-comm-rows : Rectangle {
+                                height: 44px; border-radius: 8px;
+                                background: item.keep ? #0F2924 : #26141E;
+                                border-width: 1px; border-color: item.keep ? #10B981 : #7F1D1D;
+                                HorizontalLayout {
+                                    padding-left: 10px; padding-right: 12px; spacing: 10px;
+                                    TaiSwitch { y: 10px; model-driven: true; checked: item.keep; label: item.keep ? "Mantener" : "Cerrar"; width: 112px; active-color: #10B981; toggled(v) => { root.toggle-notable-keep(item.id, v); } }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                        Text { text: item.label; color: #FFFFFF; font-size: 12px; font-weight: 700; overflow: elide; }
+                                        Text { text: item.category; color: #8295BA; font-size: 10px; overflow: elide; }
+                                    }
+                                    Text { text: item.ram-text; color: #93C5FD; font-size: 12px; font-weight: 700; width: 78px; horizontal-alignment: right; vertical-alignment: center; }
+                                    Text { text: item.vram-text; color: item.vram-text == "—" ? #475569 : #34D399; font-size: 12px; font-weight: 700; width: 72px; horizontal-alignment: right; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                TaiSwitch { label: "Recordar estas preferencias automáticamente en futuras aperturas (no volver a preguntar)"; checked <=> root.max-modal-remember; active-color: #10B981; }
+
+                HorizontalLayout {
+                    spacing: 10px; alignment: end;
+                    TaiButton { text: "Cancelar"; variant: 0; clicked => { root.cancel-max-modal(); } }
+                    TaiButton { width: 230px; text: "Ejecutar Liberación Máxima"; variant: 2; clicked => { root.confirm-max-release(root.max-modal-remember); } }
+                }
+            }
+        }
+    }
+}

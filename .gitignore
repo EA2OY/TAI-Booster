@@ -1,0 +1,11 @@
+/target
+Cargo.lock
+*.zip
+*.exe
+*.log
+*.reg
+SHA256.txt
+config.toml
+session_backup.json
+Thumbs.db
+.DS_Store

@@ -1,0 +1,28 @@
+[workspace]
+members = [
+    "crates/tai-core",
+    "crates/tai-diag",
+    "crates/tai-startup",
+    "crates/tai-clean",
+    "crates/tai-drivers",
+    "crates/tai-diskmap",
+    "crates/tai-apps",
+    "crates/tai-system",
+    "crates/tai-photos",
+    "crates/tai-booster",
+]
+resolver = "2"
+
+[workspace.package]
+version = "3.1.0"
+edition = "2021"
+authors = ["Tai Soluciones <taisoluciones@gmail.com>"]
+license = "GPL-3.0-or-later"
+description = "TAI Booster — Suite nativa de optimización RAM/VRAM, limpieza segura, mapa de disco, inicio de Windows, drivers y diagnóstico para IA local y gaming."
+repository = "https://github.com/EA2OY"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 4
+strip = true

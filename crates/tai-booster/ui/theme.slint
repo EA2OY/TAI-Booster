@@ -1,0 +1,401 @@
+// TAI Booster 2.0 — Shared Design System & Data Structs (0 MB VRAM, Full Dark Mode)
+
+export struct AppRowData {
+    display-name: string,
+    exe-name: string,
+    process-count: int,
+    is-session-zero: bool,
+    ram-text: string,
+    vram-text: string,
+    ram-ratio: float,
+    status-label: string,
+    is-system-protected: bool,
+    is-whitelisted: bool,
+}
+
+export struct DiagRowData {
+    severity-level: int, // 0=Ok, 1=Warn, 2=Critical
+    severity-label: string,
+    category: string,
+    title: string,
+    simple-advice: string,
+    tech-detail: string,
+}
+
+export struct NotableRowData {
+    id: string,
+    label: string,
+    category: string,
+    ram-text: string,
+    vram-text: string,
+    keep: bool,
+}
+
+export struct JunkRowData {
+    id: string,
+    group-label: string,
+    label: string,
+    subtitle: string,
+    size-text: string,
+    file-count: int,
+    warning-badge: string,
+    checked: bool,
+}
+
+export struct RegRowData {
+    rule-label: string,
+    hive-path: string,
+    missing-target: string,
+}
+
+export struct StartupRowData {
+    id: string,
+    display-name: string,
+    publisher: string,
+    source-label: string,
+    command-short: string,
+    enabled: bool,
+    is-orphan: bool,
+    is-system: bool,
+    disabled-date: string,
+}
+
+export struct DriverDeviceRow {
+    instance-id: string,
+    display-name: string,
+    manufacturer: string,
+    oem-name: string,
+    bus-type: string,
+    category-hint: string,
+    problem-code: int,
+    problem-summary: string,
+    is-missing-driver: bool,
+    short-hwid: string,
+    catalog-url: string,
+}
+
+export struct WuaDriverRow {
+    update-id: string,
+    title: string,
+    hwid: string,
+    manufacturer: string,
+    size-text: string,
+    matched-orphan: bool,
+}
+
+export struct DiskDriveRow {
+    root-path: string,
+    label: string,
+    free-text: string,
+    used-ratio: float,
+    selected: bool,
+}
+
+export struct DiskChildRow {
+    node-idx: int,
+    name: string,
+    size-text: string,
+    pct-text: string,
+    size-ratio: float,
+    is-dir: bool,
+    is-cloud: bool,
+    is-skipped-mount: bool,
+    is-system: bool,
+    selected: bool,
+}
+
+export struct DiskCrumbRow {
+    node-idx: int,
+    label: string,
+}
+
+export component TaiButton inherits Rectangle {
+    in property <string> text;
+    in property <string> subtext: "";
+    in property <int> variant: 0; // 0=ghost, 1=primary, 2=crimson, 3=success
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: root.subtext != "" ? 44px : 36px;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: !root.enabled ? #1E2842
+        : root.variant == 1 ? #608CFF
+        : root.variant == 2 ? #FB7185
+        : root.variant == 3 ? #34D399
+        : (ta.has-hover ? #3E5485 : #253352);
+
+    background: !root.enabled ? #121829
+        : root.variant == 1 ? (ta.has-hover ? @linear-gradient(135deg, #5D88FF 0%, #3960E8 100%) : @linear-gradient(135deg, #4772FA 0%, #2C4EC9 100%))
+        : root.variant == 2 ? (ta.has-hover ? @linear-gradient(135deg, #F43F5E 0%, #CE1642 100%) : @linear-gradient(135deg, #E11D48 0%, #A90E33 100%))
+        : root.variant == 3 ? (ta.has-hover ? #154234 : #103328)
+        : (ta.has-hover ? #1C2740 : #131B2E);
+
+    drop-shadow-blur: (root.enabled && (root.variant == 1 || root.variant == 2)) ? 10px : 0px;
+    drop-shadow-color: root.variant == 2 ? #E11D4840 : #3B63E640;
+    drop-shadow-offset-y: 2px;
+
+    animate background { duration: 110ms; }
+    animate border-color { duration: 110ms; }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 13px;
+        padding-right: 13px;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+
+            Text {
+                text: root.text;
+                color: !root.enabled ? #556482
+                    : root.variant == 3 ? #34D399
+                    : root.variant == 0 ? #D8E2FF
+                    : #FFFFFF;
+                font-size: root.variant == 1 || root.variant == 2 ? 12px : 11px;
+                font-weight: root.variant == 0 ? 600 : 800;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            if root.subtext != "" : Text {
+                text: root.subtext;
+                color: root.variant == 2 ? #FECDD3 : #C7D8FF;
+                font-size: 9px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+export component TaiSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <string> label: "";
+    in property <bool> enabled: true;
+    in property <bool> model-driven: false; // MUST be true inside `for` repeaters so bindings never break!
+    in property <color> active-color: #4F7BFF;
+    callback toggled(bool);
+
+    height: 24px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+
+        Rectangle {
+            width: 36px;
+            height: 20px;
+            y: 2px;
+            border-radius: 10px;
+            background: !root.enabled ? #1A2236 : (root.checked ? root.active-color : #24304D);
+            border-width: 1px;
+            border-color: !root.enabled ? #24304D : (root.checked ? #7AA2FF : #334366);
+            animate background { duration: 130ms; }
+
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                y: 3px;
+                x: root.checked ? 19px : 3px;
+                border-radius: 7px;
+                background: root.enabled ? #FFFFFF : #64748B;
+                animate x { duration: 130ms; easing: ease-out-quad; }
+            }
+        }
+
+        if root.label != "" : Text {
+            text: root.label;
+            color: root.enabled ? #CBD5E1 : #64748B;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if !root.model-driven {
+                root.checked = !root.checked;
+                root.toggled(root.checked);
+            } else {
+                root.toggled(!root.checked);
+            }
+        }
+    }
+}
+
+export component NavRailItem inherits Rectangle {
+    in property <string> label;
+    in property <string> badge: "";
+    in property <color> badge-color: #60A5FA;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 36px;
+    border-radius: 8px;
+    background: root.active ? #182545 : (ta.has-hover ? #131C33 : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: #324C8C;
+    animate background { duration: 100ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    // Active left accent bar
+    if root.active : Rectangle {
+        x: 2px;
+        y: 7px;
+        width: 3px;
+        height: 22px;
+        border-radius: 2px;
+        background: #4F7BFF;
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 9px;
+        spacing: 6px;
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.active ? #FFFFFF : #94A3B8;
+            font-size: 12px;
+            font-weight: root.active ? 800 : 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.badge != "" : Rectangle {
+            height: 18px;
+            y: 9px;
+            border-radius: 5px;
+            background: #0D1526;
+            border-width: 1px;
+            border-color: root.badge-color;
+            HorizontalLayout {
+                padding-left: 5px;
+                padding-right: 5px;
+                Text {
+                    text: root.badge;
+                    color: root.badge-color;
+                    font-size: 9px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component ProfileCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> selected;
+    callback clicked();
+
+    height: 64px;
+    border-radius: 10px;
+    background: root.selected ? @linear-gradient(135deg, #1E2E5C 0%, #152142 100%) : (ta.has-hover ? #151E33 : #0F1626);
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? #4F7BFF : #1E2B47;
+    animate background { duration: 110ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    VerticalLayout {
+        padding: 9px;
+        spacing: 2px;
+        alignment: center;
+
+        HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                y: 4px;
+                border-radius: 4px;
+                background: root.selected ? #4F7BFF : #334366;
+            }
+            Text {
+                text: root.title;
+                color: root.selected ? #FFFFFF : #D2DEFA;
+                font-size: 12px;
+                font-weight: 800;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: root.subtitle;
+            color: #8295BA;
+            font-size: 10px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component MiniHwCard inherits Rectangle {
+    in property <string> label;
+    in property <string> primary;
+    in property <string> secondary;
+    in property <color> accent: #4F7BFF;
+
+    height: 68px;
+    border-radius: 10px;
+    background: #0F1626;
+    border-width: 1px;
+    border-color: #1E2B47;
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 9px;
+
+        Rectangle {
+            width: 3px;
+            border-radius: 2px;
+            background: root.accent;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.label;
+                color: #7E92B8;
+                font-size: 9px;
+                font-weight: 800;
+            }
+            Text {
+                text: root.primary;
+                color: #FFFFFF;
+                font-size: 12px;
+                font-weight: 800;
+                overflow: elide;
+            }
+            Text {
+                text: root.secondary;
+                color: #9FB0D6;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+    }
+}

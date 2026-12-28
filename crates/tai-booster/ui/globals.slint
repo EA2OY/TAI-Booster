@@ -1,0 +1,552 @@
+// TAI Booster 3.0 — Shared v3.0 Data Structs & Exported Slint Global Bridges
+
+export struct SubTabItem {
+    id: int,
+    label: string,
+    badge: string,
+}
+
+export struct LogLineData {
+    timestamp: string,
+    level: int, // 0=Info, 1=Ok, 2=Warn/Locked, 3=Error, 4=Stream CLI
+    tag: string,
+    message: string,
+    target-path: string,
+}
+
+export struct LockingProcRow {
+    pid: int,
+    app-name: string,
+    exe-path: string,
+    app-type-label: string,
+    can-terminate: bool,
+}
+
+export struct JunkPreviewFileRow {
+    file-name: string,
+    full-path: string,
+    size-text: string,
+    modified-text: string,
+}
+
+export struct CleanCategoryReportRow {
+    category-label: string,
+    freed-text: string,
+    deleted-count: int,
+    skipped-count: int,
+    first-locked-path: string,
+}
+
+export struct RegRuleRow {
+    id: string,
+    label: string,
+    issue-count: int,
+    enabled: bool,
+}
+
+export struct RegBackupRow {
+    file-name: string,
+    full-path: string,
+    size-text: string,
+    modified-text: string,
+}
+
+export struct CustomRuleRow {
+    path: string,
+    detail: string,
+}
+
+export struct BrokenShortcutRow {
+    lnk-path: string,
+    display-name: string,
+    missing-target: string,
+    location-label: string,
+}
+
+export struct CategoryBreakRow {
+    cat-id: int,
+    label: string,
+    size-text: string,
+    file-count: int,
+    pct-ratio: float,
+    pct-text: string,
+}
+
+export struct GiantFileRow {
+    node-idx: int,
+    name: string,
+    full-path: string,
+    size-text: string,
+    cat-label: string,
+    modified-text: string,
+    can-delete: bool,
+}
+
+export struct DupItemRow {
+    group-id: int,
+    is-header: bool,
+    header-label: string,
+    file-name: string,
+    full-path: string,
+    size-text: string,
+    is-original-protected: bool,
+    checked: bool,
+}
+
+export struct EmptyItemRow {
+    path: string,
+    is-dir: bool,
+    checked: bool,
+}
+
+export struct AdsRow {
+    file-path: string,
+    stream-name: string,
+    size-text: string,
+    is-zone: bool,
+}
+
+export struct DriverStoreRow {
+    published-name: string,
+    original-name: string,
+    provider: string,
+    class-name: string,
+    version-date: string,
+    size-text: string,
+    in-use: bool,
+    is-old: bool,
+    can-delete: bool,
+}
+
+export struct InstalledAppRow {
+    id: string,
+    display-name: string,
+    publisher: string,
+    version: string,
+    size-text: string,
+    source-label: string,
+    is-uwp: bool,
+}
+
+export struct LeftoverRow {
+    path: string,
+    size-text: string,
+    checked: bool,
+}
+
+export struct WingetRow {
+    name: string,
+    id: string,
+    current-ver: string,
+    avail-ver: string,
+    source: string,
+}
+
+export struct ContextMenuRow {
+    name: string,
+    clsid: string,
+    scope: string,
+    dll-path: string,
+    enabled: bool,
+}
+
+export struct ServiceSleepRow {
+    service-name: string,
+    display-name: string,
+    binary-short: string,
+    is-running: bool,
+    is-slept: bool,
+}
+
+export struct BrowserExtRow {
+    browser: string,
+    profile: string,
+    name: string,
+    version: string,
+    folder-path: string,
+    permissions: string,
+}
+
+export struct TweakRow {
+    id: string,
+    category-label: string,
+    title: string,
+    description: string,
+    badge: string,
+    enabled: bool,
+    requires-reboot: bool,
+}
+
+export struct DnsResultRow {
+    id: string,
+    name: string,
+    primary-ip: string,
+    secondary-ip: string,
+    verdict: string,
+    ms-ratio: float,
+    reachable: bool,
+}
+
+export struct RestorePointRow {
+    seq: int,
+    description: string,
+    created-at: string,
+}
+
+export struct LauncherPresetRow {
+    index: int,
+    name: string,
+    exe-short: string,
+    policy-label: string,
+}
+
+export struct PhotoSourceDirRow {
+    path: string,
+}
+
+export struct PhotoDupRow {
+    group-id: int,
+    item-id: int,
+    is-header: bool,
+    header-label: string,
+    is-exact: bool,
+    is-keeper: bool,
+    visual-approved: bool,
+    file-name: string,
+    full-path: string,
+    size-text: string,
+    date-text: string,
+    source-label: string,
+    meta-summary: string,
+}
+
+export struct PhotoSessionRow {
+    session-id: string,
+    title: string,
+    summary: string,
+    is-copy-mode: bool,
+    can-rollback: bool,
+    can-cleanup-originals: bool,
+}
+
+// ===== GLOBAL SINGLETONS (CLEAN, DECOUPLED v3.0 ARCHITECTURE) =====
+
+export global FeedbackBridge {
+    // Live Progress Banner
+    in property <bool> busy: false;
+    in property <float> progress: 0.0;
+    in property <string> current-action: "";
+    in property <string> current-path: "";
+    in property <string> live-counter: "";
+    in property <bool> can-cancel: true;
+
+    // Before/After Summary Strip
+    in property <bool> has-summary: false;
+    in property <string> summary-title: "";
+    in property <string> before-label: "";
+    in property <string> after-label: "";
+    in property <string> delta-badge: "";
+
+    // Bottom Docked Live Activity Console
+    in-out property <bool> drawer-expanded: false;
+    in property <string> latest-line-preview: "TAI Booster 3.0 listo · Consola de actividad en vivo";
+    in property <int> latest-line-level: 0;
+    in property <[LogLineData]> activity-log: [];
+
+    // Global Restart Manager Locksmith Modal
+    in-out property <bool> lock-modal-visible: false;
+    in property <string> lock-target-path: "";
+    in property <string> lock-status: "";
+    in property <[LockingProcRow]> lock-procs: [];
+
+    callback cancel-current-task();
+    callback copy-report-clicked();
+    callback clear-activity-log();
+    callback copy-activity-log();
+    callback inspect-lock-on-path(string);
+    callback close-lock-modal();
+    callback terminate-locking-pid(int);
+    callback open-path-in-explorer(string);
+}
+
+export global PerfProBridge {
+    in property <string> commit-text: "Commit: —";
+    in property <float> commit-ratio: 0.0;
+    in property <string> syscache-text: "SysCache: —";
+    in property <string> granular-toast: "";
+    in property <string> cpu-topo-summary: "";
+
+    // Launcher v3.0 additions
+    in-out property <int> launcher-cpu-policy: 0; // 0=Auto, 1=P-Cores, 2=CCD0 X3D, 3=E-Cores
+    in property <[LauncherPresetRow]> launcher-presets: [];
+
+    callback purge-memory-list(int); // 0=WorkingSets, 1=SysCache, 2=Modified, 3=Standby
+    callback launcher-cpu-policy-changed(int);
+    callback launcher-save-preset-clicked();
+    callback launcher-apply-preset(int);
+    callback launcher-delete-preset(int);
+    callback launcher-stop-waiting-clicked();
+    callback apply-eco-mode-app(string);
+}
+
+export global CleanProBridge {
+    in-out property <int> sub-tab: 0; // 0=Disco (28+ cat), 1=Registro (11 cat), 2=Exclusiones y .lnk
+    in property <string> preview-title: "Haz clic en una categoría para ver los archivos exactos antes de limpiar";
+    in-out property <string> preview-filter: "";
+    in property <[JunkPreviewFileRow]> preview-files: [];
+    in property <[CleanCategoryReportRow]> post-clean-rows: [];
+    in-out property <bool> show-post-report: false;
+
+    // Registry 11-rule granular toggles + Backup history
+    in property <[RegRuleRow]> reg-rule-rows: [];
+    in property <[RegBackupRow]> reg-backup-rows: [];
+
+    // Custom Exclusions / Includes + Broken Shortcuts (.lnk)
+    in property <[CustomRuleRow]> exclusion-rows: [];
+    in property <[CustomRuleRow]> include-rows: [];
+    in-out property <string> new-include-pattern: "*.tmp;*.log";
+    in property <[BrokenShortcutRow]> broken-lnk-rows: [];
+    in property <string> extra-toast: "";
+
+    callback select-category-preview(string);
+    callback preview-filter-changed(string);
+    callback exclude-preview-path(string);
+    callback quick-select-group(int); // 0=Todo Seguro, 1=Solo Windows, 2=Navegadores, 3=Apps+IA, 4=Ninguno
+    callback toggle-reg-rule(string, bool);
+    callback scan-registry-only();
+    callback clean-registry-only();
+    callback restore-specific-backup(string);
+    callback delete-specific-backup(string);
+    callback add-exclusion-folder();
+    callback remove-exclusion(string);
+    callback add-include-folder(string);
+    callback remove-include(string);
+    callback scan-broken-shortcuts();
+    callback clean-broken-shortcuts();
+}
+
+export global DiskToolsBridge {
+    in-out property <int> sub-tab: 0; // 0=Mapa Plano, 1=Top 100 y Tipos, 2=Duplicados y Vacíos, 3=Bloqueos, ADS y Shredder
+
+    // Sub-Tab 1: Top 100 & Category Breakdown
+    in-out property <int> giant-min-mb: 100;
+    in-out property <int> giant-min-days: 0;
+    in property <[CategoryBreakRow]> cat-breakdown-rows: [];
+    in property <[GiantFileRow]> giant-file-rows: [];
+
+    // Sub-Tab 2: Duplicates (BLAKE2b 3-phase) & Empty files/folders
+    in property <string> dup-folder: "";
+    in-out property <int> dup-min-mb: 1;
+    in property <string> dup-summary: "Elige una carpeta y pulsa «Buscar Duplicados» (3 fases BLAKE2b en Rust puro, sin descargar archivos de OneDrive).";
+    in property <[DupItemRow]> dup-rows: [];
+    in property <string> empty-summary: "Encuentra archivos de 0 bytes y carpetas vacías (protegiendo .gitkeep / __init__.py).";
+    in property <[EmptyItemRow]> empty-rows: [];
+
+    // Sub-Tab 3: Locksmith standalone, NTFS ADS & Shredder
+    in property <string> tool-target-path: "";
+    in property <string> tool-status: "";
+    in property <[AdsRow]> ads-rows: [];
+    in property <bool> shred-is-ssd: false;
+    in-out property <bool> shred-confirmed: false;
+
+    callback refresh-giant-analytics(int, int);
+    callback locate-giant-in-treemap(int);
+    callback recycle-giant-file(int, string);
+    callback pick-dup-folder();
+    callback scan-duplicates(int);
+    callback toggle-dup-checked(string, bool);
+    callback recycle-selected-duplicates();
+    callback scan-empty-items();
+    callback recycle-empty-items();
+    callback pick-tool-file();
+    callback pick-tool-folder();
+    callback check-file-locks();
+    callback scan-ads-on-target();
+    callback delete-ads-item(string, string);
+    callback run-shred-target();
+}
+
+export global AppsBridge {
+    in-out property <int> sub-tab: 0; // 0=Inicio Windows, 1=Desinstalador+Restos, 2=Winget, 3=Menú Contextual & Servicios Sleep, 4=Extensiones
+    in property <string> badge-apps: "";
+
+    // Sub-Tab 1: Uninstaller + Revo Leftovers
+    in-out property <string> app-filter: "";
+    in-out property <bool> show-uwp: true;
+    in property <bool> apps-busy: false;
+    in property <string> apps-status: "";
+    in property <[InstalledAppRow]> installed-apps: [];
+    in property <bool> has-leftovers: false;
+    in property <string> leftover-app-name: "";
+    in property <[LeftoverRow]> leftover-rows: [];
+
+    // Sub-Tab 2: Winget Updater
+    in property <bool> winget-busy: false;
+    in property <string> winget-status: "Pulsa «Buscar actualizaciones (winget)» para consultar versiones disponibles bajo demanda (0 tráfico en reposo).";
+    in property <[WingetRow]> winget-rows: [];
+
+    // Sub-Tab 3: Context Menu & Services Sleep
+    in property <[ContextMenuRow]> ctx-menu-rows: [];
+    in property <[ServiceSleepRow]> service-sleep-rows: [];
+    in property <string> ctx-svc-status: "";
+
+    // Sub-Tab 4: Browser Extensions
+    in property <[BrowserExtRow]> browser-ext-rows: [];
+
+    callback refresh-installed-apps(bool);
+    callback app-filter-changed(string);
+    callback uninstall-app-clicked(string);
+    callback scan-leftovers-clicked(string);
+    callback toggle-leftover-checked(string, bool);
+    callback clean-selected-leftovers();
+    callback close-leftovers-panel();
+    callback scan-winget-clicked();
+    callback upgrade-winget-one(string);
+    callback upgrade-winget-all();
+    callback refresh-context-and-services();
+    callback toggle-context-menu(string, bool);
+    callback toggle-service-sleep(string, bool);
+    callback restore-all-services-clicked();
+    callback refresh-browser-exts();
+}
+
+export global SystemBridge {
+    in-out property <int> sub-tab: 0; // 0=Privacidad y Tweaks, 1=Red y DNS, 2=Reparación SO y VSS
+    in property <bool> sys-busy: false;
+    in property <string> sys-status: "";
+    in property <int> sys-status-level: 0;
+
+    // Sub-Tab 0: 18+ Reversible Tweaks
+    in property <[TweakRow]> tweak-rows: [];
+
+    // Sub-Tab 1: Network & DNS Benchmark
+    in property <string> active-adapter-name: "";
+    in property <bool> nagle-disabled: false;
+    in property <[DnsResultRow]> dns-rows: [];
+
+    // Sub-Tab 2: OS Repair (DISM/SFC/IconCache/Windows.old) & VSS Restore Points
+    in property <string> windows-old-label: "Sin detectar";
+    in property <bool> has-windows-old: false;
+    in-out property <string> vss-new-desc: "TAI Booster - Antes de cambios";
+    in property <[RestorePointRow]> vss-rows: [];
+
+    callback refresh-tweaks();
+    callback toggle-tweak(string, bool);
+    callback restore-all-tweaks();
+    callback cycle-network-adapter();
+    callback run-dns-benchmark();
+    callback apply-dns(string, string);
+    callback restore-dns-dhcp();
+    callback flush-dns-clicked();
+    callback reset-winsock-clicked();
+    callback toggle-nagle(bool);
+    callback run-repair-action(int); // 0=AnalyzeWinSxS, 1=CleanWinSxS, 2=RestoreHealth, 3=SFC, 4=IconCache, 5=WindowsOld
+    callback refresh-vss-points();
+    callback create-vss-point(string);
+    callback enable-vss-c();
+    callback delete-oldest-vss();
+}
+
+export global DriversProBridge {
+    in-out property <int> sub-tab: 0; // 0=Drivers Viudos, 1=DriverStore (RAPR)
+    in property <bool> store-busy: false;
+    in property <string> store-summary: "Pulsa «Escanear DriverStore» para detectar drivers antiguos duplicados en FileRepository (5–20 GB típicos).";
+    in property <[DriverStoreRow]> store-rows: [];
+
+    callback scan-driverstore();
+    callback delete-driverstore-one(string);
+    callback clean-all-old-driverstore();
+}
+
+export global DiagProBridge {
+    in-out property <int> sub-tab: 0; // 0=Salud Hardware & SMART NVMe, 1=Monitor Latencia DPC/ISR
+
+    // SMART NVMe Log 0x02 Detail Card
+    in property <bool> smart-available: false;
+    in property <string> smart-title: "SMART NVMe Avanzado";
+    in property <string> smart-summary: "";
+    in property <string> smart-life-pct: "—";
+    in property <string> smart-tbw: "—";
+    in property <string> smart-hours: "—";
+    in property <string> smart-errors: "—";
+
+    // Live DPC / ISR Latency Monitor
+    in property <bool> dpc-monitoring: false;
+    in property <string> dpc-pct-text: "0.00%";
+    in property <string> isr-pct-text: "0.00%";
+    in property <string> dpc-rate-text: "0 /s";
+    in property <string> dpc-verdict: "Pulsa «Iniciar Monitor DPC» para medir latencia de drivers en tiempo real (1 Hz).";
+    in property <int> dpc-severity: 0;
+    in property <float> dpc-bar-ratio: 0.0;
+    in property <float> isr-bar-ratio: 0.0;
+
+    callback toggle-dpc-monitor();
+}
+
+export global PhotosBridge {
+    in-out property <int> sub-tab: 0; // 0=Escáner y Config, 1=Revisión Dry-Run y Vista Previa, 2=Sesiones, Rollback y Limpieza Diferida
+    in property <bool> busy: false;
+    in property <string> status-text: "Añade una o más carpetas de fotos/vídeos y pulsa «Analizar Biblioteca (Dry-Run)» (100% Rust puro, sin ExifTool).";
+    in property <int> status-level: 0;
+
+    // Source & Dest + Options
+    in property <[PhotoSourceDirRow]> source-dirs: [];
+    in property <string> dest-dir: "";
+    in-out property <int> work-mode: 0; // 0=In-Situ, 1=Consolidar / Copia Pura (Solo Lectura)
+    in-out property <int> keeper-rule: 0; // 0=Auto, 1=Res, 2=Size, 3=Shortest, 4=RAW/HEIC, 5=Oldest, 6=Newest, 7=Keyword
+    in-out property <string> priority-keyword: "";
+    in-out property <int> org-template: 2; // 0=YYYY/YYYY-MM, 1=YYYY/MM/DD, 2=Respetar carpetas nombradas, 3=Por origen (Cámara/WhatsApp/Capturas)
+    in-out property <bool> use-quarantine: false;
+    in-out property <bool> enable-visual-dhash: false;
+    in-out property <bool> fast-scan: false;
+    in-out property <bool> use-cache: true;
+    in-out property <bool> skip-deletion-all: false;
+
+    // Dry-Run KPIs, Filters & Results
+    in property <bool> has-scan: false;
+    in property <string> kpi-total-files: "0";
+    in property <string> kpi-exact-dupes: "0";
+    in property <string> kpi-visual-dupes: "0";
+    in property <string> kpi-reclaimable: "0 B";
+    in property <string> plan-summary: "";
+    in-out property <string> filter-query: "";
+    in-out property <int> filter-kind: 0; // 0=Todos, 1=Exactos, 2=Similares, 3=WhatsApp, 4=Capturas, 5=Vídeos
+    in-out property <int> filter-min-mb: 0;
+    in property <[PhotoDupRow]> dup-rows: [];
+
+    // Side-by-Side Visual Preview (WIC CPU RGBA8, 0 MB VRAM)
+    in property <bool> has-preview: false;
+    in property <image> preview-keeper-img;
+    in property <bool> preview-keeper-has-img: false;
+    in property <string> preview-keeper-title: "";
+    in property <string> preview-keeper-meta: "";
+    in property <image> preview-sel-img;
+    in property <bool> preview-sel-has-img: false;
+    in property <string> preview-sel-title: "";
+    in property <string> preview-sel-meta: "";
+
+    // Sessions & Deferred Cleanup
+    in property <[PhotoSessionRow]> session-rows: [];
+
+    callback add-source-folder();
+    callback remove-source-folder(string);
+    callback clear-source-folders();
+    callback pick-dest-folder();
+    callback build-cache-clicked();
+    callback run-scan-clicked();
+    callback plan-options-changed();
+    callback filter-changed();
+    callback select-row-preview(int, int);
+    callback set-item-as-keeper(int, int);
+    callback toggle-visual-group-approved(int, bool);
+    callback open-photo-file(string);
+    callback open-photo-folder(string);
+    callback copy-photo-path(string);
+    callback export-csv-clicked();
+    callback export-html-clicked();
+    callback execute-plan-clicked();
+    callback refresh-sessions();
+    callback rollback-session(string);
+    callback cleanup-originals-session(string);
+    callback open-logs-folder();
+}

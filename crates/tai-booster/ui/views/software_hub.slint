@@ -1,0 +1,400 @@
+import { LineEdit, ListView, ScrollView } from "std-widgets.slint";
+import { StartupRowData, TaiButton, TaiSwitch } from "../theme.slint";
+import { AppsBridge, FeedbackBridge } from "../globals.slint";
+import { SubTabBar } from "../components/feedback.slint";
+import { StartupManagerView } from "startup_mgr.slint";
+
+export component SoftwareHubView inherits VerticalLayout {
+    // Pass-through props & callbacks for embedded Sub-Tab 0 (StartupManagerView)
+    in property <bool> is-technical-mode;
+    in property <string> startup-summary;
+    in property <string> startup-toast;
+    in property <int> startup-toast-level: 0;
+    in-out property <string> startup-filter;
+    in-out property <bool> startup-show-system;
+    in property <[StartupRowData]> startup-rows;
+
+    callback startup-refresh-clicked();
+    callback startup-filter-changed(string);
+    callback startup-show-system-changed(bool);
+    callback startup-toggle-enabled(string, bool);
+    callback startup-delete-orphan(string);
+    callback startup-open-folder(string);
+
+    spacing: 9px;
+
+    SubTabBar {
+        active-id <=> AppsBridge.sub-tab;
+        items: [
+            { id: 0, label: "Inicio Windows", badge: "" },
+            { id: 1, label: "Desinstalador + Restos", badge: "" },
+            { id: 2, label: "Actualizador (winget)", badge: AppsBridge.winget-rows.length > 0 ? (AppsBridge.winget-rows.length + "") : "" },
+            { id: 3, label: "Menú Contextual y Servicios Sleep", badge: "" },
+            { id: 4, label: "Extensiones Navegador", badge: "" },
+        ];
+        changed-tab(id) => {
+            if id == 1 && AppsBridge.installed-apps.length == 0 {
+                AppsBridge.refresh-installed-apps(AppsBridge.show-uwp);
+            } else if id == 3 && AppsBridge.ctx-menu-rows.length == 0 && AppsBridge.service-sleep-rows.length == 0 {
+                AppsBridge.refresh-context-and-services();
+            } else if id == 4 && AppsBridge.browser-ext-rows.length == 0 {
+                AppsBridge.refresh-browser-exts();
+            }
+        }
+    }
+
+    // SUB-TAB 0: INICIO WINDOWS (embedded existing StartupManagerView)
+    if AppsBridge.sub-tab == 0 : StartupManagerView {
+        vertical-stretch: 1;
+        is-technical-mode: root.is-technical-mode;
+        startup-summary: root.startup-summary;
+        startup-toast: root.startup-toast;
+        startup-toast-level: root.startup-toast-level;
+        startup-filter <=> root.startup-filter;
+        startup-show-system <=> root.startup-show-system;
+        startup-rows: root.startup-rows;
+        startup-refresh-clicked => { root.startup-refresh-clicked(); }
+        startup-filter-changed(q) => { root.startup-filter-changed(q); }
+        startup-show-system-changed(s) => { root.startup-show-system-changed(s); }
+        startup-toggle-enabled(id, e) => { root.startup-toggle-enabled(id, e); }
+        startup-delete-orphan(id) => { root.startup-delete-orphan(id); }
+        startup-open-folder(id) => { root.startup-open-folder(id); }
+    }
+
+    // SUB-TAB 1: DESINSTALADOR WIN32 + UWP + CAZADOR DE RESTOS (ESTILO REVO)
+    if AppsBridge.sub-tab == 1 : VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 9px;
+
+        Rectangle {
+            border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #25365E;
+            HorizontalLayout {
+                padding: 12px; spacing: 10px;
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                    Text { text: "Desinstalador Win32 + Apps UWP y Cazador de Restos (estilo Revo)"; color: #FFFFFF; font-size: 14px; font-weight: 800; }
+                    Text { text: AppsBridge.apps-status != "" ? AppsBridge.apps-status : "Protección anti-brick activa (nunca permite desinstalar Store, Defender ni frameworks críticos)."; color: #9FB0D6; font-size: 11px; wrap: word-wrap; }
+                }
+                TaiSwitch {
+                    y: 8px;
+                    label: "Incluir Apps UWP";
+                    checked <=> AppsBridge.show-uwp;
+                    toggled(v) => { AppsBridge.refresh-installed-apps(v); }
+                }
+                TaiButton {
+                    text: AppsBridge.apps-busy ? "Escaneando..." : "Actualizar lista";
+                    variant: 0;
+                    enabled: !AppsBridge.apps-busy;
+                    clicked => { AppsBridge.refresh-installed-apps(AppsBridge.show-uwp); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+
+            // Installed apps list
+            Rectangle {
+                horizontal-stretch: AppsBridge.has-leftovers ? 3 : 1;
+                border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #1E2B47;
+                VerticalLayout {
+                    padding: 10px; spacing: 7px;
+                    LineEdit {
+                        placeholder-text: "Buscar programa instalado (ej. chrome, adobe, nvidia, xbox)...";
+                        text <=> AppsBridge.app-filter;
+                        edited(q) => { AppsBridge.app-filter-changed(q); }
+                    }
+
+                    if AppsBridge.installed-apps.length == 0 : VerticalLayout {
+                        vertical-stretch: 1; alignment: center;
+                        Text { text: AppsBridge.apps-busy ? "Escaneando programas Win32 y UWP..." : "Sin programas que coincidan con el filtro."; color: #7E92B8; font-size: 12px; horizontal-alignment: center; }
+                    }
+
+                    if AppsBridge.installed-apps.length > 0 : ListView {
+                        vertical-stretch: 1;
+                        for app in AppsBridge.installed-apps : Rectangle {
+                            height: 46px;
+                            border-radius: 7px;
+                            background: #141C30;
+                            HorizontalLayout {
+                                padding-left: 10px; padding-right: 10px; spacing: 8px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text { text: app.display-name; color: #FFFFFF; font-size: 12px; font-weight: 700; overflow: elide; }
+                                        Rectangle {
+                                            height: 16px; border-radius: 4px;
+                                            background: app.is-uwp ? #1E294A : #16243D;
+                                            HorizontalLayout {
+                                                padding-left: 5px; padding-right: 5px;
+                                                Text { text: app.source-label; color: app.is-uwp ? #C4B5FD : #93C5FD; font-size: 9px; font-weight: 700; vertical-alignment: center; }
+                                            }
+                                        }
+                                    }
+                                    Text { text: app.publisher + (app.version != "" ? (" · v" + app.version) : "") + (app.size-text != "" ? (" · " + app.size-text) : ""); color: #7E92B8; font-size: 10px; overflow: elide; }
+                                }
+                                TaiButton {
+                                    y: 9px; height: 28px; text: "Restos"; variant: 0;
+                                    enabled: !AppsBridge.apps-busy;
+                                    clicked => { AppsBridge.scan-leftovers-clicked(app.id); }
+                                }
+                                TaiButton {
+                                    y: 9px; height: 28px; text: "Desinstalar"; variant: 2;
+                                    enabled: !AppsBridge.apps-busy;
+                                    clicked => { AppsBridge.uninstall-app-clicked(app.id); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right Revo Leftovers Panel (appears when scanning leftovers for an app)
+            if AppsBridge.has-leftovers : Rectangle {
+                horizontal-stretch: 2;
+                border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #F59E0B;
+                VerticalLayout {
+                    padding: 11px; spacing: 8px;
+                    HorizontalLayout {
+                        Text { horizontal-stretch: 1; text: "Restos de " + AppsBridge.leftover-app-name; color: #FBBF24; font-size: 13px; font-weight: 800; overflow: elide; vertical-alignment: center; }
+                        TaiButton { height: 26px; text: "Cerrar"; variant: 0; clicked => { AppsBridge.close-leftovers-panel(); } }
+                    }
+                    Text { text: "Marca las carpetas residuales en AppData/ProgramData para enviarlas a la Papelera de Reciclaje:"; color: #94A3B8; font-size: 10px; wrap: word-wrap; }
+
+                    if AppsBridge.leftover-rows.length == 0 : VerticalLayout {
+                        vertical-stretch: 1; alignment: center;
+                        Text { text: "No se encontraron carpetas residuales para esta aplicación."; color: #34D399; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+
+                    if AppsBridge.leftover-rows.length > 0 : ListView {
+                        vertical-stretch: 1;
+                        for lf in AppsBridge.leftover-rows : Rectangle {
+                            height: 40px; border-radius: 6px; background: #141C30;
+                            HorizontalLayout {
+                                padding-left: 8px; padding-right: 8px; spacing: 7px;
+                                TaiSwitch {
+                                    y: 8px; model-driven: true; checked: lf.checked;
+                                    toggled(v) => { AppsBridge.toggle-leftover-checked(lf.path, v); }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1; alignment: center;
+                                    Text { text: lf.path; color: #F1F5F9; font-size: 10px; overflow: elide; }
+                                    Text { text: lf.size-text; color: #93C5FD; font-size: 10px; font-weight: 700; }
+                                }
+                            }
+                        }
+                    }
+
+                    if AppsBridge.leftover-rows.length > 0 : TaiButton {
+                        text: "Enviar restos seleccionados a Papelera";
+                        variant: 2;
+                        clicked => { AppsBridge.clean-selected-leftovers(); }
+                    }
+                }
+            }
+        }
+    }
+
+    // SUB-TAB 2: ACTUALIZADOR DE SOFTWARE (WINGET)
+    if AppsBridge.sub-tab == 2 : VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 9px;
+
+        Rectangle {
+            border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #25365E;
+            HorizontalLayout {
+                padding: 13px; spacing: 10px;
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                    Text { text: "Actualizador de Software de Terceros (Microsoft winget)"; color: #FFFFFF; font-size: 14px; font-weight: 800; }
+                    Text { text: AppsBridge.winget-status; color: #9FB0D6; font-size: 11px; wrap: word-wrap; }
+                }
+                TaiButton {
+                    text: AppsBridge.winget-busy ? "Consultando..." : "Buscar actualizaciones";
+                    variant: 1;
+                    enabled: !AppsBridge.winget-busy;
+                    clicked => { AppsBridge.scan-winget-clicked(); }
+                }
+                if AppsBridge.winget-rows.length > 0 : TaiButton {
+                    text: "Actualizar Todos (" + AppsBridge.winget-rows.length + ")";
+                    variant: 3;
+                    enabled: !AppsBridge.winget-busy;
+                    clicked => { AppsBridge.upgrade-winget-all(); }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1; border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #1E2B47;
+            if AppsBridge.winget-rows.length == 0 : VerticalLayout {
+                alignment: center; padding: 24px; spacing: 6px;
+                Text { text: "Actualización bajo demanda (0 conexiones en segundo plano)"; color: #FFFFFF; font-size: 14px; font-weight: 800; horizontal-alignment: center; }
+                Text { text: "Pulsa «Buscar actualizaciones» para comprobar si tus aplicaciones tienen nuevas versiones en el repositorio oficial winget de Microsoft."; color: #7E92B8; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+            }
+            if AppsBridge.winget-rows.length > 0 : ListView {
+                for w in AppsBridge.winget-rows : Rectangle {
+                    height: 46px; border-radius: 7px; background: #141C30;
+                    HorizontalLayout {
+                        padding-left: 12px; padding-right: 12px; spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1; alignment: center; spacing: 2px;
+                            Text { text: w.name; color: #FFFFFF; font-size: 12px; font-weight: 700; overflow: elide; }
+                            Text { text: w.id + " · " + w.source; color: #64748B; font-size: 10px; overflow: elide; }
+                        }
+                        Text { text: w.current-ver + "  →  " + w.avail-ver; color: #34D399; font-size: 11px; font-weight: 800; vertical-alignment: center; }
+                        TaiButton {
+                            y: 9px; height: 28px; text: "Actualizar"; variant: 1;
+                            enabled: !AppsBridge.winget-busy;
+                            clicked => { AppsBridge.upgrade-winget-one(w.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // SUB-TAB 3: MENÚ CONTEXTUAL (SHELL EXTENSIONS) + SERVICIOS DE TERCEROS (MODO SLEEP)
+    if AppsBridge.sub-tab == 3 : VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 9px;
+
+        Rectangle {
+            border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #25365E;
+            HorizontalLayout {
+                padding: 12px; spacing: 10px;
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                    Text { text: "Menú Contextual del Explorador y Servicios de Terceros en «Modo Sleep»"; color: #FFFFFF; font-size: 14px; font-weight: 800; }
+                    Text { text: AppsBridge.ctx-svc-status != "" ? AppsBridge.ctx-svc-status : "Desactiva entradas lentas del clic derecho o pon servicios de terceros en inicio Manual (Sleep) sin desinstalarlos."; color: #9FB0D6; font-size: 11px; wrap: word-wrap; }
+                }
+                TaiButton { text: "Restaurar servicios Sleep"; variant: 3; clicked => { AppsBridge.restore-all-services-clicked(); } }
+                TaiButton { text: "Actualizar"; variant: 0; clicked => { AppsBridge.refresh-context-and-services(); } }
+            }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+
+            // Left: Context Menu Shell Extensions
+            Rectangle {
+                horizontal-stretch: 1; border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #1E2B47;
+                VerticalLayout {
+                    padding: 10px; spacing: 7px;
+                    Text { text: "Extensiones del Menú Contextual (" + AppsBridge.ctx-menu-rows.length + ")"; color: #FFFFFF; font-size: 12px; font-weight: 800; }
+                    if AppsBridge.ctx-menu-rows.length == 0 : VerticalLayout {
+                        vertical-stretch: 1; alignment: center;
+                        Text { text: "No se detectaron extensiones de menú contextual de terceros."; color: #7E92B8; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                    if AppsBridge.ctx-menu-rows.length > 0 : ListView {
+                        vertical-stretch: 1;
+                        for cm in AppsBridge.ctx-menu-rows : Rectangle {
+                            height: 44px; border-radius: 7px; background: #141C30;
+                            HorizontalLayout {
+                                padding-left: 9px; padding-right: 9px; spacing: 8px;
+                                TaiSwitch {
+                                    y: 10px; model-driven: true; checked: cm.enabled;
+                                    toggled(v) => { AppsBridge.toggle-context-menu(cm.clsid, v); }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                    Text { text: cm.name + "  (" + cm.scope + ")"; color: #F1F5F9; font-size: 11px; font-weight: 700; overflow: elide; }
+                                    Text { text: cm.dll-path != "" ? cm.dll-path : cm.clsid; color: #64748B; font-size: 9px; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right: Third-Party Services Sleep Mode
+            Rectangle {
+                horizontal-stretch: 1; border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #1E2B47;
+                VerticalLayout {
+                    padding: 10px; spacing: 7px;
+                    Text { text: "Servicios de Terceros — Modo Sleep (" + AppsBridge.service-sleep-rows.length + ")"; color: #FFFFFF; font-size: 12px; font-weight: 800; }
+                    if AppsBridge.service-sleep-rows.length == 0 : VerticalLayout {
+                        vertical-stretch: 1; alignment: center;
+                        Text { text: "Pulsa «Actualizar» para listar servicios de terceros candidatos a Modo Sleep."; color: #7E92B8; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+                    }
+                    if AppsBridge.service-sleep-rows.length > 0 : ListView {
+                        vertical-stretch: 1;
+                        for sv in AppsBridge.service-sleep-rows : Rectangle {
+                            height: 44px; border-radius: 7px;
+                            background: sv.is-slept ? #0E261E : #141C30;
+                            HorizontalLayout {
+                                padding-left: 9px; padding-right: 9px; spacing: 8px;
+                                TaiSwitch {
+                                    y: 10px; model-driven: true; checked: sv.is-slept;
+                                    label: sv.is-slept ? "Sleep" : "Auto";
+                                    width: 84px;
+                                    active-color: #10B981;
+                                    toggled(v) => { AppsBridge.toggle-service-sleep(sv.service-name, v); }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text { text: sv.display-name; color: #F1F5F9; font-size: 11px; font-weight: 700; overflow: elide; }
+                                        if sv.is-running : Text { text: "● Activo"; color: #34D399; font-size: 9px; font-weight: 800; vertical-alignment: center; }
+                                    }
+                                    Text { text: sv.service-name + " · " + sv.binary-short; color: #64748B; font-size: 9px; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // SUB-TAB 4: EXTENSIONES DE NAVEGADORES
+    if AppsBridge.sub-tab == 4 : VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 9px;
+
+        Rectangle {
+            border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #25365E;
+            HorizontalLayout {
+                padding: 12px; spacing: 10px;
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center; spacing: 2px;
+                    Text { text: "Visor de Extensiones Instaladas en Navegadores (" + AppsBridge.browser-ext-rows.length + ")"; color: #FFFFFF; font-size: 14px; font-weight: 800; }
+                    Text { text: "Audita qué complementos consumen RAM en Chrome, Edge, Brave, Opera, Vivaldi y Firefox (solo lectura segura)."; color: #9FB0D6; font-size: 11px; }
+                }
+                TaiButton { text: "Re-escanear extensiones"; variant: 0; clicked => { AppsBridge.refresh-browser-exts(); } }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1; border-radius: 11px; background: #0F1626; border-width: 1px; border-color: #1E2B47;
+            if AppsBridge.browser-ext-rows.length == 0 : VerticalLayout {
+                alignment: center;
+                Text { text: "No se detectaron extensiones de navegador instaladas."; color: #7E92B8; font-size: 12px; horizontal-alignment: center; }
+            }
+            if AppsBridge.browser-ext-rows.length > 0 : ListView {
+                for ext in AppsBridge.browser-ext-rows : Rectangle {
+                    height: 46px; border-radius: 7px; background: #141C30;
+                    HorizontalLayout {
+                        padding-left: 11px; padding-right: 11px; spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 1; alignment: center; spacing: 2px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: ext.name; color: #FFFFFF; font-size: 12px; font-weight: 700; overflow: elide; }
+                                Text { text: ext.browser + " (" + ext.profile + ") · v" + ext.version; color: #60A5FA; font-size: 10px; vertical-alignment: center; }
+                            }
+                            Text { text: ext.permissions != "" ? ("Permisos: " + ext.permissions) : ext.folder-path; color: #7E92B8; font-size: 10px; overflow: elide; }
+                        }
+                        TaiButton {
+                            y: 9px; height: 28px; text: "Carpeta"; variant: 0;
+                            clicked => { FeedbackBridge.open-path-in-explorer(ext.folder-path); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

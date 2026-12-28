@@ -1,0 +1,351 @@
+import { ListView } from "std-widgets.slint";
+import { TaiButton } from "../theme.slint";
+import { FeedbackBridge, SubTabItem } from "../globals.slint";
+
+export component SubTabBar inherits Rectangle {
+    in property <[SubTabItem]> items;
+    in-out property <int> active-id: 0;
+    callback changed-tab(int);
+
+    height: 36px;
+    border-radius: 9px;
+    background: #0D1424;
+    border-width: 1px;
+    border-color: #1B2845;
+
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 5px;
+        alignment: start;
+
+        for it in root.items : Rectangle {
+            height: 28px;
+            border-radius: 6px;
+            background: root.active-id == it.id ? #1E3263 : (sta.has-hover ? #152038 : transparent);
+            border-width: root.active-id == it.id ? 1px : 0px;
+            border-color: #4F7BFF;
+
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.active-id = it.id;
+                    root.changed-tab(it.id);
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 11px;
+                spacing: 6px;
+                alignment: center;
+                Text {
+                    text: it.label;
+                    color: root.active-id == it.id ? #FFFFFF : #8FA3C8;
+                    font-size: 11px;
+                    font-weight: root.active-id == it.id ? 800 : 600;
+                    vertical-alignment: center;
+                }
+                if it.badge != "" : Rectangle {
+                    height: 16px; y: 6px; border-radius: 4px;
+                    background: #101A30; border-width: 1px; border-color: #3B63E6;
+                    HorizontalLayout {
+                        padding-left: 5px; padding-right: 5px;
+                        Text { text: it.badge; color: #93C5FD; font-size: 9px; font-weight: 800; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component RichProgressBanner inherits Rectangle {
+    visible: FeedbackBridge.busy;
+    height: FeedbackBridge.busy ? 62px : 0px;
+    border-radius: 10px;
+    background: #111D38;
+    border-width: 1px;
+    border-color: #3B63E6;
+    clip: true;
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 12px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 5px;
+            alignment: center;
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: FeedbackBridge.current-action;
+                    color: #FFFFFF;
+                    font-size: 12px;
+                    font-weight: 800;
+                    overflow: elide;
+                }
+                if FeedbackBridge.live-counter != "" : Text {
+                    text: FeedbackBridge.live-counter;
+                    color: #93C5FD;
+                    font-size: 11px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: FeedbackBridge.progress >= 0.0 ? (Math.round(FeedbackBridge.progress * 100) + "%") : "...";
+                    color: #38BDF8;
+                    font-size: 11px;
+                    font-weight: 800;
+                }
+            }
+
+            Rectangle {
+                height: 7px;
+                border-radius: 4px;
+                background: #070B14;
+                clip: true;
+                Rectangle {
+                    x: 0px; y: 0px; height: parent.height;
+                    width: parent.width * (FeedbackBridge.progress >= 0.0 ? Math.clamp(FeedbackBridge.progress, 0.03, 1.0) : 0.35);
+                    background: @linear-gradient(90deg, #3B63E6 0%, #38BDF8 100%);
+                    animate width { duration: 90ms; }
+                }
+            }
+
+            if FeedbackBridge.current-path != "" : Text {
+                text: FeedbackBridge.current-path;
+                color: #7E92B8;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+
+        if FeedbackBridge.can-cancel : TaiButton {
+            y: 6px;
+            height: 30px;
+            text: "Cancelar";
+            variant: 2;
+            clicked => { FeedbackBridge.cancel-current-task(); }
+        }
+    }
+}
+
+export component BeforeAfterSummaryStrip inherits Rectangle {
+    visible: FeedbackBridge.has-summary;
+    height: FeedbackBridge.has-summary ? 46px : 0px;
+    border-radius: 10px;
+    background: #0D261D;
+    border-width: 1px;
+    border-color: #10B981;
+    clip: true;
+
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 10px; spacing: 10px;
+
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 2px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: FeedbackBridge.summary-title; color: #34D399; font-size: 12px; font-weight: 800; overflow: elide; }
+                if FeedbackBridge.delta-badge != "" : Rectangle {
+                    height: 18px; border-radius: 5px; background: #0E3E2E; border-width: 1px; border-color: #34D399;
+                    HorizontalLayout {
+                        padding-left: 6px; padding-right: 6px;
+                        Text { text: FeedbackBridge.delta-badge; color: #6EE7B7; font-size: 10px; font-weight: 800; vertical-alignment: center; }
+                    }
+                }
+            }
+            Text {
+                text: FeedbackBridge.before-label + "  →  " + FeedbackBridge.after-label;
+                color: #CBD5E1;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+
+        TaiButton {
+            y: 8px;
+            height: 28px;
+            text: "Copiar reporte";
+            variant: 0;
+            clicked => { FeedbackBridge.copy-report-clicked(); }
+        }
+    }
+}
+
+export component LiveActivityConsole inherits Rectangle {
+    height: FeedbackBridge.drawer-expanded ? 176px : 30px;
+    border-radius: 9px;
+    background: #0A101E;
+    border-width: 1px;
+    border-color: FeedbackBridge.drawer-expanded ? #2D467D : #1B2742;
+    animate height { duration: 140ms; easing: ease-out-quad; }
+    clip: true;
+
+    VerticalLayout {
+        // Header / Collapsed bar
+        Rectangle {
+            height: 30px;
+            background: #0E1629;
+
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 8px; spacing: 8px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: transparent;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { FeedbackBridge.drawer-expanded = !FeedbackBridge.drawer-expanded; }
+                    }
+                    HorizontalLayout {
+                        spacing: 7px;
+                        Text {
+                            text: FeedbackBridge.drawer-expanded ? "▼ CONSOLA DE ACTIVIDAD EN VIVO" : "▲ ACTIVIDAD:";
+                            color: #7AA2FF;
+                            font-size: 10px;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: FeedbackBridge.latest-line-preview;
+                            color: FeedbackBridge.latest-line-level == 3 ? #F87171
+                                : FeedbackBridge.latest-line-level == 2 ? #FBBF24
+                                : FeedbackBridge.latest-line-level == 1 ? #34D399
+                                : #94A3B8;
+                            font-size: 10px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                if FeedbackBridge.drawer-expanded : TaiButton {
+                    y: 3px; height: 24px; text: "Copiar log"; variant: 0;
+                    clicked => { FeedbackBridge.copy-activity-log(); }
+                }
+                if FeedbackBridge.drawer-expanded : TaiButton {
+                    y: 3px; height: 24px; text: "Limpiar"; variant: 0;
+                    clicked => { FeedbackBridge.clear-activity-log(); }
+                }
+                TaiButton {
+                    y: 3px; height: 24px;
+                    text: FeedbackBridge.drawer-expanded ? "Ocultar" : "Ver consola (" + FeedbackBridge.activity-log.length + ")";
+                    variant: 0;
+                    clicked => { FeedbackBridge.drawer-expanded = !FeedbackBridge.drawer-expanded; }
+                }
+            }
+        }
+
+        if FeedbackBridge.drawer-expanded : ListView {
+            vertical-stretch: 1;
+            for line in FeedbackBridge.activity-log : Rectangle {
+                height: 24px;
+                background: transparent;
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 10px; spacing: 6px;
+                    Text { text: line.timestamp; color: #475569; font-size: 10px; width: 52px; vertical-alignment: center; }
+                    Text {
+                        text: line.tag;
+                        color: line.level == 3 ? #F87171
+                            : line.level == 2 ? #FBBF24
+                            : line.level == 1 ? #34D399
+                            : line.level == 4 ? #C4B5FD
+                            : #60A5FA;
+                        font-size: 10px;
+                        font-weight: 800;
+                        width: 96px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: line.message;
+                        color: #CBD5E1;
+                        font-size: 10px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if line.level == 2 && line.target-path != "" : TaiButton {
+                        y: 1px; height: 21px; text: "¿Quién lo bloquea?"; variant: 0;
+                        clicked => { FeedbackBridge.inspect-lock-on-path(line.target-path); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component LocksmithModal inherits Rectangle {
+    visible: FeedbackBridge.lock-modal-visible;
+    x: 0px; y: 0px; width: 100%; height: 100%;
+    background: #040710D4;
+
+    TouchArea {}
+
+    Rectangle {
+        width: Math.min(parent.width - 80px, 660px);
+        height: Math.min(parent.height - 80px, 440px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 13px;
+        background: #101728;
+        border-width: 2px;
+        border-color: #F59E0B;
+        drop-shadow-blur: 22px;
+        drop-shadow-color: #000000AA;
+
+        VerticalLayout {
+            padding: 18px;
+            spacing: 10px;
+
+            Text { text: "Inspector de Archivos Bloqueados (Restart Manager)"; color: #FFFFFF; font-size: 15px; font-weight: 800; }
+            Text { text: FeedbackBridge.lock-target-path; color: #93C5FD; font-size: 11px; overflow: elide; }
+            if FeedbackBridge.lock-status != "" : Text { text: FeedbackBridge.lock-status; color: #FBBF24; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+
+            Rectangle {
+                vertical-stretch: 1; border-radius: 9px; background: #0A0F1C; border-width: 1px; border-color: #1E2B47;
+                if FeedbackBridge.lock-procs.length == 0 : VerticalLayout {
+                    alignment: center;
+                    Text { text: "Ningún proceso activo mantiene bloqueado este archivo ahora mismo."; color: #34D399; font-size: 12px; horizontal-alignment: center; }
+                }
+                if FeedbackBridge.lock-procs.length > 0 : ListView {
+                    for p in FeedbackBridge.lock-procs : Rectangle {
+                        height: 44px;
+                        border-radius: 7px;
+                        background: #141C30;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px; spacing: 8px;
+                            VerticalLayout {
+                                horizontal-stretch: 1; alignment: center; spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: p.app-name; color: #FFFFFF; font-size: 12px; font-weight: 700; }
+                                    Text { text: "PID " + p.pid + " · " + p.app-type-label; color: #94A3B8; font-size: 10px; vertical-alignment: center; }
+                                }
+                                Text { text: p.exe-path; color: #64748B; font-size: 10px; overflow: elide; }
+                            }
+                            if p.exe-path != "" : TaiButton {
+                                y: 8px; height: 28px; text: "Carpeta"; variant: 0;
+                                clicked => { FeedbackBridge.open-path-in-explorer(p.exe-path); }
+                            }
+                            TaiButton {
+                                y: 8px; height: 28px; text: p.can-terminate ? "Cerrar proceso" : "Protegido"; variant: 2;
+                                enabled: p.can-terminate;
+                                clicked => { FeedbackBridge.terminate-locking-pid(p.pid); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                TaiButton { text: "Cerrar"; variant: 0; clicked => { FeedbackBridge.close-lock-modal(); } }
+            }
+        }
+    }
+}

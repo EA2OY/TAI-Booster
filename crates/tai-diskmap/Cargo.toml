@@ -1,0 +1,27 @@
+[package]
+name = "tai-diskmap"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Escáner paralelo de disco (anti-mountpoint NTFS y anti-hidratación Cloud) + Treemap plano SpaceMonger Pro HiDPI para TAI Booster."
+
+[dependencies]
+ab_glyph = "0.2"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+tai-core = { path = "../tai-core" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_SystemServices",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+] }
