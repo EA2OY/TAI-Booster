@@ -13,6 +13,7 @@
 [![Descargar v3.1](https://img.shields.io/badge/Descargar-v3.1%20Win64-0EA5E9?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/EA2OY/TAI-Booster/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-10%20crates-F59E0B?style=for-the-badge&logo=rust&logoColor=white)](crates/)
 [![Arquitectura](https://img.shields.io/badge/Docs-Arquitectura-10B981?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/ARCHITECTURE.md)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Invítame%20a%20un%20café-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/ea2oy)
 
 [![UI: 0 MB VRAM](https://img.shields.io/badge/VRAM%20UI-0%20MB-10B981?style=flat-square)](#requisitos-y-portabilidad)
 [![CRT estático](https://img.shields.io/badge/CRT-%2Bcrt--static-0284C7?style=flat-square)](#requisitos-y-portabilidad)
