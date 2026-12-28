@@ -38,7 +38,7 @@ TAI Booster reúne herramientas de mantenimiento de Windows en un único ejecuta
 | Liberación de RAM / VRAM | Process Clean, Mem Reduct, ISLC | Purga de kernel en 2 pasadas, guardián ISLC (0.5 ms) y exclusiones por categoría |
 | Limpieza de disco y registro | CCleaner | 28+ categorías con vista previa por archivo y 11 reglas de registro con backup `.reg` |
 | Mapa de ocupación de disco | SpaceMonger, WinDirStat | Treemap plano 1:1 HiDPI, menú contextual, exclusión de mountpoints NTFS y cloud |
-| Deduplicación y orden de fotos | KachoFotos, ExifTool | Parser binario EXIF/RAW/MP4 en Rust, WIC `dHash`, modo solo lectura y rollback |
+| Deduplicación y orden de fotos | ExifTool | Parser binario EXIF/RAW/MP4 en Rust, WIC `dHash`, modo solo lectura y rollback |
 | Desinstalación e inicio | Revo Uninstaller, Autoruns | Desinstalador Win32/UWP, búsqueda de restos, `StartupApproved` y `winget` |
 | Gestión de drivers | DriverStore Explorer (RAPR) | Escáner PnP offline (`VID:PID`), WUA bajo demanda y limpieza DriverStore vía SetupAPI |
 | Diagnóstico de hardware | GPU-Z, CrystalDiskMark, LatencyMon | Bus PCIe/ASPM/ReBAR, SMART NVMe (`0x02`), benchmark 4 MB/4K sin caché y monitor DPC/ISR |
